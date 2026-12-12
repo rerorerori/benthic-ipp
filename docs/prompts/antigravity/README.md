@@ -10,7 +10,8 @@ Her görev bitince Emre, Claude Code'a "AG-NN bitti" der; Claude Code branch'i d
 | [AG-03](AG-03-indirme-hizalama.md) | M1b | İndirme (onaylı manifest) + hizalama + video/habitat kontrol + karo + mekânsal bölme | AG-02 raporu Emre onaylı + AG-01 main'de | M0, M1a |
 | [AG-04](AG-04-olasiliksal-siniflandirici.md) | M3 | Olasılıksal sınıflandırıcılar (sentetik veriyle) | AG-01 main'de; AG-03 ile paralel | M0 |
 | [AG-05](AG-05-ipp-benzetimi.md) | M4 | IPP benzetimi + stratejiler (sentetik dünya) | AG-01 main'de; AG-03/04 ile paralel | M0 |
-| AG-06 | M2 | Öznitelikler (el yapımı + SSL) | AG-03 main'de | M1b |
+| AG-06 | M2a | El yapımı terrain + backscatter öznitelikleri + doğrusal sonda — **tamamlandı** (main'e birleşti) | AG-03 main'de | M1b |
+| [AG-07](AG-07-ssl-kodlayici.md) | M2b | Öz-denetimli evrişimli otokodlayıcı (depth+bs ve yalnızca-depth) + öznitelik değerlendirmesi (etiket sayısı eğrisi, iki bölge, Wilcoxon + Holm) | AG-06 main'de (`features.tif` iki blokta) | M2a, M3 |
 
 AG-03 ve sonrası, önceki görevlerin çıktısına göre Claude Code tarafından yazılır.
 
