@@ -52,7 +52,7 @@ def plot_m5_trajectories(
     seed = int(config["seeds"][0])
 
     fig, axes = plt.subplots(
-        len(blocks), 2, figsize=(11.0, 4.8 * len(blocks)), dpi=130, squeeze=False
+        len(blocks), 2, figsize=(10.5, 4.5 * len(blocks)), dpi=100, squeeze=False
     )
     for r_idx, blk in enumerate(blocks):
         wrow = eval_wins[eval_wins["block"] == blk].iloc[0]
@@ -122,7 +122,7 @@ def plot_m5_trajectories(
     fig.tight_layout()
     out_p = Path(out_path)
     out_p.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_p, dpi=130)
+    fig.savefig(out_p, dpi=100)
     plt.close(fig)
     return out_p
 
