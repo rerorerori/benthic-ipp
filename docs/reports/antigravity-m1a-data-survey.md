@@ -196,3 +196,17 @@ ALL MANIFEST & LABEL_MAP CHECKS PASSED, data/ DOES NOT EXIST
 ## 12. Bir Sonraki Adım Önerisi (AG-00 #6)
 1. Emre'nin 5 satırlık karar özetini ve Açık Sorular #1–#5'i onaylaması (ve `docs/specs/01-data.md` "Kaynaklar" tablosunun güncellenmesi).
 2. Onay ardından `antigravity/m1a-data-survey` branch'inin `main`'e merge edilmesi ve **M1b** (`scripts/download.py`, `src/benthic/data/align.py`, `tiles.py`, `split.py`) modülüne geçilmesi: indirilen arşivlerin `Content-Length` + yerel SHA256 doğrulaması, `EPSG:32610` 5 m ızgarasına hizalanması (NAD83→WGS84 dahil), `.tif.vat.dbf` ile `SUBSTRATE = VALUE % 10` doğrulaması ve gerçek piksel bazlı sınıf oranlarının ölçülmesi.
+
+---
+
+## Claude Code denetimi ve Emre kararları (2026-12-12)
+
+- Dal kapsamı temiz; boyutlar HTTP HEAD ile, `SUBSTRATE = VALUE % 10` kuralı Half Moon Bay ve Bodega Head metadata'sından ayrıca doğrulandı.
+- **Döngüsellik:** `SeafloorCharacter`, pürüzlülük + backscatter üzerinde video-güdümlü sınıflandırmanın çıktısıdır; etiket girdilerden türetilmiştir. README'de açıkça yazılacak, M3'te "yalnızca batimetri" varyantı raporlanacak.
+- **Kararlar (Emre onayı):**
+  1. Test bloğu **Offshore of Bodega Head** (Santa Cruz yerine; kaya oranı %3.8'e karşı ~%15).
+  2. SUBSTRATE 4 → sınıf 1; sınıflar akustik imzaya göre adlandırıldı (`smooth_low_bs`, `smooth_high_bs`, `rugose`).
+  3. `Habitat` poligonları indirilecek (çapraz kontrol).
+  4. Diskte etiket `uint8`, nodata 255; yükleyici 255 → -1.
+- **Ek bulgu:** İki blok için de DS 781 **video gözlem noktaları** var (`f307nc`, `l908nc`; `MAJOR_GEO` Wentworth sınıfları). Bağımsız yerinde doğrulama için manifeste eklendi.
+- Güncel toplam indirme: **257.96 MiB**.
