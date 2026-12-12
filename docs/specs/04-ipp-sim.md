@@ -37,6 +37,10 @@ Bir adayın faydası = parça boyunca **henüz gözlenmemiş** hücrelerin fayda
    dünya `goal_block_m` karelere bölünür, hedef = `mean_entropy(kare) · exp(−mesafe / goal_len_m)` en büyük kare merkezi.
    Yerel adım: adaylar arasından `0.85 · ilerleme_normalize + 0.15 · yerel_entropi_normalize` en büyük olan.
    (İlerleme = hedefe uzaklıktaki azalma / `step_m`; yerel entropi aday faydası / aday kümesindeki en büyük fayda.)
+
+   Uygulama notu (M4 denetimi): Kare entropisi yalnızca gözlenmemiş geçerli hücreler üzerinden hesaplanır (toplam entropi / geçerli hücre sayısı).
+   Araç hedef kare merkezine `step_m`'den yakın gelince kare ziyaret edildi sayılır ve yeni global hedef seçilir; tüm kareler ziyaret edilince küme sıfırlanır.
+   Bu kural, aynı kareyi tekrar tekrar seçip merkez etrafında salınmayı önler.
 Entropi ve MI M0 `predictive_entropy` / `mutual_information` ile hesaplanır.
 
 ## 5. Döngü (`src/benthic/ipp/loop.py`)
@@ -72,6 +76,10 @@ M3 paralel geliştirildiği için M4 testleri ve demo `src/benthic/ipp/reference
 `scripts/ipp_synthetic_demo.py --config configs/ipp_synthetic.yaml`: 128×128 sentetik dünya, 5 strateji × 3 tohum,
 `results/figures/m4_synthetic_demo.png`: (a) gerçek harita + her stratejinin yolu (tohum 0), (b) doğruluk ve NLL'in kat edilen yola göre
 eğrileri (ortalama ± std). Başlıkta **"synthetic world"** yazar. İstatistiksel karşılaştırma yapılmaz (M5).
+
+## M5 için not
+Adil karşılaştırma için lawnmower'ın `lane_spacing_m` değeri bütçeye göre seçilir: şerit tarama verilen `budget_m` ile çalışma alanının tamamını bir kez kaplamalıdır
+(yaklaşık `lane_spacing_m = alan / budget_m`). Sabit aralık, şerit taramayı alanın bir köşesine hapseder ve karşılaştırmayı bozar.
 
 ## 9. Kapsam dışı
 Gerçek veri bağlantısı, M3 modelleri, Wilcoxon/istatistik (M5), çoklu AUV, akıntı ve dönüş dinamiği.

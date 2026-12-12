@@ -2,9 +2,9 @@
 .venv/
 
 # Data and experiment outputs (keep selected figures)
-data/
-results/*
-!results/figures/
+/data/
+/results/*
+!/results/figures/
 
 # Python / build / cache artifacts
 __pycache__/
