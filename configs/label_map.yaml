@@ -1,0 +1,67 @@
+# Ortak habitat / substrat sinif esleme taslagi — M1a (AG-02)
+# Kaynak: USGS CSMP Seafloor Character FGDC XML metadata (Cochrane, 2008; DS 781)
+#   - Half Moon Bay: https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/metadata/SeafloorCharacter_OffshoreHalfMoonBay_metadata.xml
+#   - Santa Cruz:    https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/metadata/SeafloorCharacter_OffshoreSantaCruz_metadata.xml
+#
+# Ham piksel cozumleme kurali (her iki blokun XML <attrlabl>VALUE</attrlabl> alanindan dogrulandi):
+#   VALUE = SUBSTRATE + depth_offset (0, 10, 20, 30) + slope_offset (0, 50, 100, 150)
+#   => SUBSTRATE = VALUE % 10  (M1b'de .tif.vat.dbf tablosuyla da capraz dogrulanir)
+
+schema_version: 1
+primary_label_layer: "seafloor_character"
+ignore_index: -1
+
+# Onerilen 3 sinifli dogal substrat semasi (PyTorch CrossEntropyLoss icin 0-indeksli).
+# Spec §2.2 kosulu: her iki blokta >= 3 sinif ve her sinif >= %3 alan.
+#   Half Moon Bay: 0=%61.3 (56.5+4.8), 1=%16.2, 2=%22.6  (OFR 2014-1214 Sheet 5)
+#   Santa Cruz:    0=~%90.6 (89.5+1.1), 1=%5.5, 2=%3.8   (OFR 2016-1024 Sheet 5; M1b'de kesinlestirilecek)
+classes:
+  0:
+    name: "soft_sediment"
+    description: "Unconsolidated fine- to coarse-grained sediment (mud, sand, rippled/mobile sediment)"
+  1:
+    name: "mixed_substrate"
+    description: "Mixed smooth sediment (sand/gravel/cobble) and low-relief bedrock veneer"
+  2:
+    name: "hard_rock"
+    description: "Rugose rock outcrops and boulder fields (high surficial complexity)"
+
+raw_decoding:
+  method: "mod10_with_vat_check"
+  formula: "substrate_code = raw_value % 10"
+  nodata_values: [0, 255]
+
+blocks:
+  offshore_half_moon_bay:
+    source_layer: "SeafloorCharacter_OffshoreHalfMoonBay.zip"
+    raw_value_range: [1, 14]
+    substrate_to_class:
+      1: 0   # Fine- to medium-grained smooth sediment (56.5%) -> soft_sediment
+      2: 1   # Mixed smooth sediment and rock (16.2%)         -> mixed_substrate
+      3: 2   # Rock and boulder, rugose (22.6%)               -> hard_rock
+      4: 0   # Medium- to coarse-grained sediment (4.8%)      -> soft_sediment [BELIRSIZ ESLEME: raporda ACIK SORU #2]
+
+  offshore_santa_cruz:
+    source_layer: "SeafloorCharacter_OffshoreSantaCruz.zip"
+    raw_value_range: [1, 53]
+    substrate_to_class:
+      1: 0   # Fine- to medium-grained smooth sediment (~89.5%) -> soft_sediment
+      2: 1   # Mixed smooth sediment and rock (5.5%)            -> mixed_substrate
+      3: 2   # Rock and boulder, rugose (3.8%)                  -> hard_rock
+      4: 0   # Medium- to coarse-grained sediment (1.1%)        -> soft_sediment [BELIRSIZ ESLEME: raporda ACIK SORU #2]
+      5: -1  # Hard anthropogenic material (<0.1%)              -> ignore (Half Moon Bay'de yok, <%0.1 alan)
+
+# Alternatif / capraz kontrol: Habitat poligon shapefile (Greene et al. 2007)
+# NOT: FGDC XML bu alanlari <udom> (serbest metin) olarak tanimladigi icin kesin benzersiz degerler
+# M1b'de .dbf tablosu okundugunda dogrulanacaktir (DOGRULANAMADI).
+habitat_shapefile_provisional:
+  attribute_field: "Ind"
+  induration_to_class:
+    "soft": 0
+    "soft sediment": 0
+    "unconsolidated": 0
+    "mixed": 1
+    "hard": 2
+    "consolidated": 2
+    "artificial": -1
+    "anthropogenic": -1

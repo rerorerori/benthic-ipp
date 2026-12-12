@@ -1,0 +1,95 @@
+# USGS California State Waters Map Series (CSMP / Data Series 781)
+# Taslak indirme listesi — M1a (AG-02). Emre onayi olmadan indirme YAPILMAZ.
+# Boyutlar HTTP HEAD Content-Length ile dogrulanmistir (2026-12-12, 1 MiB = 1048576 B).
+# USGS DS 781 / CMGDS kataloglarinda MD5/SHA256 yayimlanmadigi icin sha256: null birakilmistir;
+# M1b indirme betigi indirme sirasinda Content-Length dogrulayip yerel SHA256 kaydedebilir.
+
+schema_version: 1
+source: "USGS Data Series 781 — California State Waters Map Series Data Catalog"
+source_url: "https://pubs.usgs.gov/ds/781/"
+target_grid:
+  crs: "EPSG:32610"  # WGS 84 / UTM Zone 10N (her iki blok da UTM Zone 10N icinde)
+  res_m: 5.0
+
+blocks:
+  - name: "offshore_half_moon_bay"
+    display_name: "Offshore of Half Moon Bay, California"
+    role: "dev"
+    publication: "USGS Open-File Report 2014-1214"
+    catalog_url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data_catalog_OffshoreHalfMoonBay.html"
+    native_crs: "WGS 84 / UTM Zone 10N (EPSG:32610)"
+    files:
+      - url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data/Bathymetry_OffshoreHalfMoonBay.zip"
+        filename: "Bathymetry_OffshoreHalfMoonBay.zip"
+        layer: "bathy"
+        size_mb: 111.98
+        content_length_bytes: 117417285
+        sha256: null
+        notes: "2 m GeoTIFF (32-bit float), WGS84 UTM 10N. Not: USGS HTML tablosunda 67.3 MB yaziyor (Santa Barbara kopyala-yapistir hatasi); gercek boyut 111.98 MiB."
+      - url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data/BackscatterA_8101_OffshoreHalfMoonBay.zip"
+        filename: "BackscatterA_8101_OffshoreHalfMoonBay.zip"
+        layer: "backscatter"
+        size_mb: 10.73
+        content_length_bytes: 11249794
+        sha256: null
+        notes: "2 m GeoTIFF (Reson 8101, 0..254), WGS84 UTM 10N. BackscatterB ile M1b'de birlestirilecek."
+      - url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data/BackscatterB_7125_OffshoreHalfMoonBay.zip"
+        filename: "BackscatterB_7125_OffshoreHalfMoonBay.zip"
+        layer: "backscatter"
+        size_mb: 23.87
+        content_length_bytes: 25032372
+        sha256: null
+        notes: "2 m GeoTIFF (Reson 7125, 0..254), WGS84 UTM 10N. BackscatterA ile M1b'de birlestirilecek."
+      - url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data/SeafloorCharacter_OffshoreHalfMoonBay.zip"
+        filename: "SeafloorCharacter_OffshoreHalfMoonBay.zip"
+        layer: "label"
+        size_mb: 3.24
+        content_length_bytes: 3393850
+        sha256: null
+        notes: "2 m GeoTIFF (integer VALUE 1..14, SUBSTRATE = VALUE % 10 -> 1..4) + .tif.vat.dbf, WGS84 UTM 10N."
+    optional_files:
+      - url: "https://pubs.usgs.gov/ds/781/OffshoreHalfMoonBay/data/Habitat_OffshoreHalfMoonBay.zip"
+        filename: "Habitat_OffshoreHalfMoonBay.zip"
+        layer: "label"
+        size_mb: 2.69
+        content_length_bytes: 2815790
+        sha256: null
+        notes: "ESRI Polygon Shapefile (Greene et al. 2007: Ind, Hab_Type, Sed). SeafloorCharacter dongusellik riskine karsi bagimsiz etiket alternatifi / capraz kontrol."
+
+  - name: "offshore_santa_cruz"
+    display_name: "Offshore of Santa Cruz, California"
+    role: "test"
+    publication: "USGS Open-File Report 2016-1024"
+    catalog_url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data_catalog_OffshoreSantaCruz.html"
+    doi: "https://doi.org/10.5066/F7TM785G"
+    native_crs: "NAD 83 / UTM Zone 10N (bathy, seafloor_character) & WGS 84 / UTM Zone 10N (backscatter, habitat)"
+    files:
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Bathymetry_OffshoreSantaCruz.zip"
+        filename: "Bathymetry_OffshoreSantaCruz.zip"
+        layer: "bathy"
+        size_mb: 127.19
+        content_length_bytes: 133369514
+        sha256: null
+        notes: "2 m GeoTIFF (32-bit float), NAD83 UTM 10N (EPSG:26910) -> M1b'de hedef WGS84 UTM 10N (EPSG:32610) izgarasina projekte edilecek."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Backscatter_Swath_OffshoreSantaCruz.zip"
+        filename: "Backscatter_Swath_OffshoreSantaCruz.zip"
+        layer: "backscatter"
+        size_mb: 134.63
+        content_length_bytes: 141168901
+        sha256: null
+        notes: "2 m GeoTIFF (SWATHplus tek mozaik, 1..65535), WGS84 UTM 10N. Tek dosya; blok ici sonar ek yeri yok."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/SeafloorCharacter_OffshoreSantaCruz.zip"
+        filename: "SeafloorCharacter_OffshoreSantaCruz.zip"
+        layer: "label"
+        size_mb: 1.46
+        content_length_bytes: 1535487
+        sha256: null
+        notes: "2 m GeoTIFF (integer VALUE 1..53, SUBSTRATE = VALUE % 10 -> 1..5) + .tif.vat.dbf, NAD83 UTM 10N."
+    optional_files:
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Habitat_OffshoreSantaCruz.zip"
+        filename: "Habitat_OffshoreSantaCruz.zip"
+        layer: "label"
+        size_mb: 0.37
+        content_length_bytes: 383877
+        sha256: null
+        notes: "ESRI Polygon Shapefile (Greene et al. 2007: Ind, Hab_Type, Sed), WGS84 UTM 10N. Bagimsiz etiket alternatifi / capraz kontrol."
