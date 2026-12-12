@@ -124,9 +124,7 @@ def build_belief_from_probs(
         if probs_samples is not None:
             ps = np.asarray(probs_samples, dtype=np.float64)
             if ps.ndim != 4 or ps.shape[1:] != p.shape:
-                raise ValueError(
-                    f"probs_samples must have shape (S, H, W, K), got {ps.shape}."
-                )
+                raise ValueError(f"probs_samples must have shape (S, H, W, K), got {ps.shape}.")
             mi[valid_rows, valid_cols] = mutual_information(ps[:, valid_rows, valid_cols, :])
 
     return Belief(probs=p.copy(), entropy=entropy, mutual_info=mi)
@@ -266,6 +264,64 @@ def _build_lawnmower_vertices(
         going_right = not going_right
 
     return vertices
+
+
+def _lawnmower_path_length(
+    start_xy: tuple[float, float],
+    world: World,
+    lane_spacing_m: float,
+    obs_radius_m: float,
+) -> float:
+    """Compute exact Euclidean length from ``start_xy`` through the full lawnmower sweep."""
+    verts = _build_lawnmower_vertices(
+        start=start_xy,
+        world=world,
+        lane_spacing_m=lane_spacing_m,
+        obs_radius_m=obs_radius_m,
+    )
+    pts = [start_xy, *verts]
+    total = 0.0
+    for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:], strict=True):
+        total += float(np.hypot(x1 - x0, y1 - y0))
+    return total
+
+
+def budget_matched_lane_spacing(
+    world: World,
+    start_xy: tuple[float, float],
+    remaining_m: float,
+    obs_radius_m: float = 2.5,
+    tol_m: float = 1.0,
+) -> float:
+    """Return smallest lane spacing (binary search, ``tol_m``) fitting ``remaining_m``.
+
+    # docs/specs/05-experiments.md §4 (budget-matched lawnmower)
+    """
+    if remaining_m <= 0.0:
+        raise ValueError(f"remaining_m must be positive, got {remaining_m}.")
+    if tol_m <= 0.0:
+        raise ValueError(f"tol_m must be positive, got {tol_m}.")
+
+    hi = float(world.height_m)
+    min_possible_len = _lawnmower_path_length(start_xy, world, hi, obs_radius_m)
+    if min_possible_len > remaining_m + GEOM_EPS:
+        raise ValueError(
+            f"Full 2-lane lawnmower sweep requires {min_possible_len:.2f} m, "
+            f"which exceeds remaining_m={remaining_m:.2f} m."
+        )
+
+    lo = max(float(world.cell_m), 1.0)
+    # If even the tightest spacing fits, return lo directly
+    if _lawnmower_path_length(start_xy, world, lo, obs_radius_m) <= remaining_m + GEOM_EPS:
+        return lo
+
+    while (hi - lo) > tol_m:
+        mid = 0.5 * (lo + hi)
+        if _lawnmower_path_length(start_xy, world, mid, obs_radius_m) <= remaining_m + GEOM_EPS:
+            hi = mid
+        else:
+            lo = mid
+    return hi
 
 
 class LawnmowerStrategy:
