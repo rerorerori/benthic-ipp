@@ -1,0 +1,74 @@
+# Ortak substrat sinif semasi — M1a (AG-02) taslagi, Claude Code denetimi ve Emre onayi ile guncellendi (2026-12-12).
+#
+# ETIKET KAYNAGI (onemli, README'de de yazilacak):
+#   SeafloorCharacter, USGS tarafindan pürüzlülük (rugosity) + backscatter uzerinde video-gudumlu
+#   en buyuk olabilirlik siniflandirmasiyla uretilmistir (Cochrane, 2008). Yani etiket, bizim
+#   girdilerimizden turetilmis bir urundur. Bu nedenle:
+#     - siniflar akustik/yapisal imzalarina gore adlandirilir;
+#     - M3'te "yalnizca batimetri" girdili varyant da raporlanir;
+#     - video gozlem noktalari (MAJOR_GEO) bagimsiz yerinde dogrulama olarak kullanilir.
+#
+# Ham piksel cozumleme (HMB ve Bodega Head XML'lerinden dogrulandi):
+#   VALUE = SUBSTRATE + derinlik_ofseti (0, 10, 20, 30) + egim_ofseti (0, 50, 100, 150)
+#   => SUBSTRATE = VALUE % 10  (M1b'de .tif.vat.dbf tablosuyla capraz dogrulanir)
+
+schema_version: 2
+primary_label_layer: "seafloor_character"
+ignore_index: -1           # bellekte (PyTorch) yoksayilan deger
+label_file:
+  dtype: "uint8"           # diskteki islenmis label.tif
+  nodata: 255              # diskte nodata; yukleyici 255 -> -1 cevirir
+
+classes:
+  0:
+    name: "smooth_low_bs"
+    description: "Smooth, low backscatter: fine- to medium-grained sediment (mud to medium sand)"
+  1:
+    name: "smooth_high_bs"
+    description: "Smooth, moderate to very high backscatter: coarse sediment, gravel, cobble, mixed sediment and low-relief rock"
+  2:
+    name: "rugose"
+    description: "High backscatter and high rugosity: rock and boulder"
+
+raw_decoding:
+  method: "mod10_with_vat_check"
+  formula: "substrate_code = raw_value % 10"
+  nodata_values: [0, 255]  # ham rasterde VALUE >= 1; 0/255 veya rasterin kendi nodata'si -> ignore
+
+# USGS SUBSTRATE kodlari (iki blokta ayni; metadata FULL_DESC):
+#   1 Fine- to medium-grained smooth sediment — low backscatter, low rugosity
+#   2 Mixed smooth sediment and rock         — moderate to very high backscatter, low rugosity
+#   3 Rock and boulder, rugose               — high backscatter, high rugosity
+#   4 Medium- to coarse-grained sediment     — very high backscatter, low rugosity
+# Kod 4, akustik imzasi kod 2 ile ayni oldugu icin sinif 1'e eslenir (Emre onayi, 2026-12-12).
+substrate_to_class:
+  1: 0
+  2: 1
+  3: 2
+  4: 1
+
+blocks:
+  offshore_half_moon_bay:
+    source_layer: "SeafloorCharacter_OffshoreHalfMoonBay.zip"
+    raw_value_range: [1, 14]
+    area_share_pct: {0: 56.5, 1: 21.0, 2: 22.6}   # OFR 2014-1214 Sheet 5 (kod 2+4 = 16.2+4.8); M1b'de olculur
+  offshore_bodega_head:
+    source_layer: "SeafloorCharacter_OffshoreBodegaHead.zip"
+    raw_value_range: [1, 63]
+    area_share_pct: {0: 69.3, 1: null, 2: 15.2}   # AG-02 raporu (OFR 2015-1140 Tablo 1); M1b'de olculur
+
+# Bagimsiz yerinde dogrulama: video gozlem noktalari (MAJOR_GEO, Wentworth olcegi)
+# Kaba eslem; M1b'de nokta sayilari raporlanir, M3'te ayri bir degerlendirme olarak kullanilir.
+video_major_geo_to_class:
+  Mud: 0
+  Sand: 0
+  Gravel: 1
+  Cobble: 1
+  Boulder: 2
+  Rock: 2
+
+# Habitat poligonlari (Greene et al. 2007): alan adlari ve degerleri FGDC'de serbest metin.
+# M1b'de .dbf okunup benzersiz degerler raporlanir; esleme o zaman yazilir.
+habitat_polygons:
+  candidate_field: "Ind"
+  mapping: null
