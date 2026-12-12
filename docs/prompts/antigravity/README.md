@@ -15,6 +15,7 @@ Her görev bitince Emre, Claude Code'a "AG-NN bitti" der; Claude Code branch'i d
 | [AG-08](AG-08-deneyler.md) | M5 | Gerçek veride IPP deneyleri: 1 km pencereler, GP (birincil) + ensemble, bütçeye göre şerit aralıklı lawnmower, pilot, önceden kayıtlı Wilcoxon + Holm | AG-07 main'de | M2, M3, M4 |
 | [AG-09](AG-09-ek-bloklar.md) | M1c | Ek USGS blokları: keşif (indirmesiz) → Emre onayı → indirme, hizalama, öznitelik, video uyumu, M5 pencere fizibilitesi | Aşama A hemen (ayrı worktree); Aşama B onaydan ve tercihen M5 koşusundan sonra | M1b, M2a |
 | [AG-10](AG-10-kalibrasyon.md) | M5b | Kalibrasyonun planlamaya etkisi: sıcaklık müdahalesi (0.5/1/2), görev içi CV yeniden kalibrasyon, kahin T, etiket gürültüsü, EDL | M5 tam koşusu ve birleşmesinden sonra | M5 |
+| [AG-11](AG-11-ibv.md) | M5c | IBV'den esinlenen harita geneli varyans azaltımı planlayıcısı (keşifsel), M5 karşılaştırmalarıyla | AG-10 kodu commit edildikten sonra; deney M5 ve M5b bitince | M5, M5b |
 
 AG-03 ve sonrası, önceki görevlerin çıktısına göre Claude Code tarafından yazılır.
 
