@@ -28,7 +28,7 @@ A Controlled Study of In-Mission Benthic Substrate Mapping}
 \maketitle
 
 \begin{abstract}
-Uncertainty-driven informative path planning (IPP) promises more informative autonomous underwater vehicle (AUV) surveys than fixed coverage patterns, but the planner can only be as good as the uncertainty it is given. Prior work compares uncertainty quantification methods against each other, which confounds calibration with the model class. We isolate calibration as an experimental variable. On real multibeam bathymetry and backscatter from the U.S.\ Geological Survey California State Waters Mapping Program, we simulate camera-equipped AUV missions over 1\,km windows in which a three-class substrate model is learned from scratch from the labels observed along the track. Holding the model fixed, we temper its predictive distribution to make it over- or under-confident, recalibrate it in mission from the observed cells alone, and separate the effect of calibration on \emph{which data are collected} from its effect on \emph{the reported map}. We compare greedy entropy and BALD planners, a path-cost entropy planner and a map-wide variance-reduction planner inspired by integrated Bernoulli variance against a budget-matched lawnmower, with pre-registered paired tests over 20 windows in two regions. \todo{One to two sentences with the main quantitative findings from M5, M5b and M5c.} We also show that evaluating against a reference map derived from the same acoustic inputs can reorder methods relative to independent video observations, and report both.
+Uncertainty-driven informative path planning (IPP) promises more informative autonomous underwater vehicle (AUV) surveys than fixed coverage patterns, but the planner can only be as good as the uncertainty it is given. Prior work compares uncertainty quantification methods against each other, which confounds calibration with the model class. We isolate calibration as an experimental variable. On real multibeam bathymetry and backscatter from the U.S.\ Geological Survey California State Waters Mapping Program, we simulate camera-equipped AUV missions over 1\,km windows in which a three-class substrate model is learned from scratch from the labels observed along the track. Holding the model fixed, we temper its predictive distribution to make it over- or under-confident, recalibrate it in mission from the observed cells alone, and separate the effect of calibration on \emph{which data are collected} from its effect on \emph{the reported map}. We compare greedy entropy and BALD planners, a path-cost entropy planner and a map-wide variance-reduction planner inspired by integrated Bernoulli variance against a budget-matched lawnmower, with pre-registered paired tests over 20 windows in two regions. Greedy entropy and BALD planners stay near already-found boundaries and are worse than budget-matched coverage, whereas a path-cost entropy planner improves on it at low budgets. \todo{M5b and M5c findings.} We also show that evaluating against a reference map derived from the same acoustic inputs can reorder methods relative to independent video observations, and report both.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -59,15 +59,15 @@ Rigby \emph{et al.}\ used GP classification to produce probabilistic habitat map
 Temperature scaling is the standard post-hoc calibration method for classifiers~\cite{guo2017calibration}. BALD selects inputs that maximise the mutual information between predictions and model parameters~\cite{houlsby2011bayesian}. Deep ensembles~\cite{lakshminarayanan2017simple} are often reported to be better calibrated and better for active learning than Monte Carlo dropout~\cite{beluch2018power}, but such comparisons change the model, not only its calibration. Actively collected labels are not an i.i.d.\ sample of the target distribution, which biases risk and calibration estimates~\cite{farquhar2021statistical}. Evidential deep learning (EDL)~\cite{sensoy2018evidential} gives single-pass uncertainty, but its epistemic estimates have been questioned~\cite{jurgens2024epistemic,shen2024mirage}. In IPP, R\"uckin \emph{et al.}\ reported calibration error alongside planning performance for Bayesian and non-Bayesian segmentation networks~\cite{ruckin2023informative}, and Casado-P\'erez \emph{et al.}\ compared EDL, ensembles, Monte Carlo dropout and GPs in closed-loop regression~\cite{casadoperez2026better}. Neither manipulates the calibration of a fixed model.
 
 \subsection{Reference data and validation in seafloor mapping}
-Accuracy should be assessed against independent observations at probability-sampled locations~\cite{olofsson2014good}. When reference errors are correlated with the errors of the evaluated map, accuracy is overestimated and methods that share the reference's errors are favoured~\cite{foody2010assessing,radoux2020reference}. Spatially autocorrelated data require blocked validation~\cite{roberts2017cross}. The USGS seafloor character maps we use as labels were produced by a video-supervised classification of rugosity and backscatter~\cite{cochrane2008video}\verify{Cochrane reference}, i.e.\ from inputs closely related to our features.
+Accuracy should be assessed against independent observations at probability-sampled locations~\cite{olofsson2014good}. When reference errors are correlated with the errors of the evaluated map, accuracy is overestimated and methods that share the reference's errors are favoured~\cite{foody2010assessing,radoux2020reference}. Spatially autocorrelated data require blocked validation~\cite{roberts2017cross}. The USGS seafloor character maps we use as labels were produced by a video-supervised classification of rugosity and backscatter~\cite{cochrane2008video}, i.e.\ from inputs closely related to our features.
 
 % =====================================================================
 \section{Problem Setting and Method}
 \subsection{Data and labels}\label{sec:data}
-We use multibeam bathymetry, backscatter and seafloor character rasters from the USGS California State Waters Map Series~\cite{usgs_ds781}, resampled to a common 5\,m grid in UTM zone 10N, for Offshore Half Moon Bay (HMB) and Offshore Bodega Head \todo{block-specific OFR citations}. Labels follow the substrate digit of the seafloor character code, merged into three classes: smooth low-backscatter sediment, smooth high-backscatter sediment, and rugose (rock) \todo{exact code mapping and class fractions}. Towed-video observation points provide an independent but imperfect check (Sec.~\ref{sec:refbias}).
+We use multibeam bathymetry, backscatter and seafloor character rasters from the USGS California State Waters Map Series~\cite{usgs_ds781}, resampled to a common 5\,m grid in UTM zone 10N, for Offshore Half Moon Bay (HMB) and Offshore Bodega Head~\cite{cochrane2014hmb,johnson2015bodega}. Labels follow the substrate digit of the seafloor character code, merged into three classes: smooth low-backscatter sediment (substrate code 1: mud to medium sand), smooth high-backscatter sediment (codes 2 and 4: coarse sediment, gravel, mixed sediment and low-relief rock) and rugose rock (code 3). Over the labelled area (127\,km$^2$ in HMB, 139\,km$^2$ in Bodega Head) the class fractions are 0.56/0.21/0.23 and 0.69/0.15/0.15. Towed-video observation points provide an independent but imperfect check (Sec.~\ref{sec:refbias}).
 
 \subsection{Features}
-At every cell we compute 17 hand-crafted features: depth, slope, sine and cosine of aspect, plan and profile curvature, vector ruggedness measure at radii 3 and 9 cells~\cite{sappington2007vrm}, bathymetric position index at two scales~\cite{lundblad2006bpi}, backscatter, and the local mean, standard deviation and median of backscatter at radii 3 and 9 cells. Labels and backscatter source are never used as features. \todo{One sentence on the negative result of a self-supervised encoder, if kept.}
+At every cell we compute 17 hand-crafted features: depth, slope, sine and cosine of aspect, plan and profile curvature, vector ruggedness measure at radii 3 and 9 cells~\cite{sappington2007vrm}, bathymetric position index at two scales~\cite{lundblad2006bpi}, backscatter, and the local mean, standard deviation and median of backscatter at radii 3 and 9 cells. Labels and backscatter source are never used as features. A convolutional autoencoder trained on bathymetry and backscatter patches did not improve on these features in our preliminary evaluation and is not used.
 
 \subsection{Mission simulation}
 A mission takes place in a $1\,\mathrm{km}\times1\,\mathrm{km}$ window ($200\times200$ cells). The vehicle starts with a 200\,m initial transect shared by all strategies, moves in 25\,m steps, and observes the true label of every valid cell within 2.5\,m of its track (camera footprint). The model is refit every 500\,m of travel exactly, using all labels observed so far, and the belief over all cells is recomputed. Missions end when the path budget $B\in\{4000,5500,8000\}$\,m is spent. Adaptive strategies are run once at $B=8000$\,m and evaluated at intermediate budgets on the same trajectory.
@@ -76,7 +76,7 @@ A mission takes place in a $1\,\mathrm{km}\times1\,\mathrm{km}$ window ($200\tim
 The primary model is a sparse variational GP classifier~\cite{hensman2015scalable} with one independent latent function per class, an ARD squared-exponential kernel, 128 inducing points and a softmax likelihood. Predictive samples are obtained by sampling the latent marginals and applying the softmax. The secondary model is a deep ensemble~\cite{lakshminarayanan2017simple} of five two-layer MLPs. Hyperparameters were selected on two pilot windows under the lawnmower only.
 
 \subsection{Strategies}
-\emph{Lawnmower}: a boustrophedon pattern whose lane spacing is chosen so that the pattern exactly uses the remaining budget (budget-matched coverage). \emph{Random}: a uniformly random heading among 16 candidates. \emph{Entropy-greedy} and \emph{BALD-greedy}: choose among 16 candidate steps the one maximising the summed predictive entropy or mutual information~\cite{houlsby2011bayesian} of unobserved cells per metre. \emph{Path-cost entropy planner}: selects a global goal region that maximises accumulated entropy against travel cost and replans every 300\,m \todo{one-sentence precise description}. \emph{IBV-greedy}: Sec.~\ref{sec:ibv}.
+\emph{Lawnmower}: a boustrophedon pattern whose lane spacing is chosen so that the pattern exactly uses the remaining budget (budget-matched coverage). \emph{Random}: a uniformly random heading among 16 candidates. \emph{Entropy-greedy} and \emph{BALD-greedy}: choose among 16 candidate steps the one maximising the summed predictive entropy or mutual information~\cite{houlsby2011bayesian} of unobserved cells per metre. \emph{Path-cost entropy planner}: every 300\,m (or on arrival) it divides the window into $200\times200$\,m blocks and selects as goal the not-yet-visited block maximising the mean unobserved entropy discounted by $\exp(-d/400\,\mathrm{m})$, where $d$ is the distance to the block centre; local steps trade progress towards the goal against local entropy (weights 0.85 and 0.15). Note that the visited-block memory explicitly encourages spatial spread. \emph{IBV-greedy}: Sec.~\ref{sec:ibv}.
 
 \subsection{Calibration intervention}\label{sec:calib}
 Let $p_s(x)\in\Delta^{K-1}$, $s=1,\dots,S$, be the predictive samples at cell $x$. We define tempered samples
@@ -110,7 +110,40 @@ computed from the variational posterior of the sparse GP. IBV-greedy uses $u$ in
 % =====================================================================
 \section{Results}\label{sec:results}
 \subsection{Adaptive planning versus budget-matched coverage}
-\todo{M5: Table of median $\Delta\nll$ vs.\ lawnmower per strategy, budget and region with CIs and Holm p; NLL-vs-distance curves figure; note myopic behaviour of BALD-greedy observed in the pilot.}
+Fig.~\ref{fig:m5} and Table~\ref{tab:m5} summarise the pre-registered comparison with the budget-matched lawnmower (GP, 20 evaluation windows, three seeds each, 840 missions in total including the ensemble). All 24 primary tests were recomputed independently from the raw mission logs and matched the analysis pipeline exactly.
+
+\textbf{Myopic planners lose to coverage.} Entropy-greedy and BALD-greedy produced worse maps than the lawnmower in every region and budget (median $\Delta\nll$ between $+0.09$ and $+0.27$\,nats), significant after Holm correction in 9 of 12 tests; random headings were worse still ($+0.46$ to $+0.69$\,nats). The mechanism is visible in the spatial extent of the track: after 4000\,m the bounding box of the observed cells covered on average 30\% (entropy) and 32\% (BALD) of the window, compared with 62\% for the path-cost planner and 100\% for the lawnmower. Greedy selection of locally uncertain cells keeps the vehicle near the boundaries it has already found, while large unexplored regions retain near-maximal entropy.
+
+\textbf{The path-cost planner helps at low budgets.} The path-cost entropy planner was better than the lawnmower in HMB at 4000 and 5500\,m in all 10 windows (median $\Delta\nll=-0.027$ and $-0.028$\,nats, Holm $p=0.047$), and pointed the same way in Bodega Head (7/10 windows, not significant). At 8000\,m, when the lawnmower lanes are dense enough to sample the whole window, the two did not differ (bootstrap 95\% CIs of the mean within $[-0.007, 0.017]$\,nats). In a secondary family the path-cost planner beat BALD-greedy in both regions at all budgets (all 10/10 windows, Holm $p=0.023$). The gains are small in absolute terms (7--8\% of the lawnmower's NLL), in line with reports that planner choice explains far less of the final error than the model~\cite{casadoperez2026better}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/m5_delta.pdf}
+\caption{Window-level paired difference in map NLL between each adaptive planner and the budget-matched lawnmower (GP; seed means; black bars: medians). Negative is better than the lawnmower. Random headings ($+0.46$ to $+0.69$\,nats) are omitted for scale.}
+\label{fig:m5}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Median $\Delta\nll$ (nats) versus the budget-matched lawnmower, GP. In brackets: windows with $\Delta<0$ out of 10. $^\ast$: Holm-adjusted $p<0.05$ (24 tests).}
+\label{tab:m5}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc}
+\toprule
+Region & Planner & 4000\,m & 5500\,m & 8000\,m \\
+\midrule
+HMB & Entropy & $+0.149^\ast$ (1) & $+0.105^\ast$ (0) & $+0.110^\ast$ (0) \\
+    & BALD & $+0.109$ (1) & $+0.092^\ast$ (0) & $+0.100^\ast$ (0) \\
+    & Path-cost & $-0.027^\ast$ (10) & $-0.028^\ast$ (10) & $+0.007$ (3) \\
+    & Random & $+0.482^\ast$ (0) & $+0.462^\ast$ (0) & $+0.526^\ast$ (0) \\
+\midrule
+Bodega & Entropy & $+0.258^\ast$ (0) & $+0.133$ (2) & $+0.090$ (2) \\
+       & BALD & $+0.270^\ast$ (0) & $+0.213^\ast$ (1) & $+0.183^\ast$ (0) \\
+       & Path-cost & $-0.007$ (7) & $-0.006$ (7) & $+0.004$ (3) \\
+       & Random & $+0.689^\ast$ (0) & $+0.602^\ast$ (0) & $+0.615^\ast$ (0) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Effect of a calibration intervention}
 \todo{M5b Family A: $\Delta\nll_\mathrm{recon}$ for $T=0.5$ and $T=2$ vs.\ $T=1$; equivalence statements; trajectory overlap and uncertainty--error correlation as mechanism.}
@@ -122,7 +155,25 @@ computed from the variational posterior of the sparse GP. IBV-greedy uses $u$ in
 \todo{M5c Family C: IBV-greedy vs.\ lawnmower, entropy and BALD; spatial spread metrics.}
 
 \subsection{Reference-map bias}\label{sec:refbias}
-\todo{Agreement of the USGS map itself with video (e.g.\ 3-class agreement in additional blocks); model agreement with map vs.\ video at 0/10/20\,m buffers; any rank reversals.}
+Against the USGS map, final GP maps reached 0.85--0.87 accuracy for the lawnmower and the path-cost planner. Against towed-video observations the picture is different (Table~\ref{tab:video}). The reference map itself agrees with video at only 0.55--0.75 (three classes, exact cell) across four blocks, rising to 0.79--0.89 within 10\,m, the stated positional accuracy of the video~\cite{usgs_ds781}. Most disagreements involve the intermediate class: in HMB, 204 of 584 video rock observations fall on cells mapped as smooth high-backscatter sediment, a class whose definition includes low-relief rock. Inside the HMB evaluation windows the map's own exact-cell agreement with video (0.47, $n=71$) is lower than that of our path-cost GP map (0.57, $n=69$), while in Bodega Head the map is slightly higher (0.71 vs.\ 0.66). Map-based scores therefore measure agreement with a product derived from the same acoustic inputs rather than seabed truth, and we report them as such; differences of a few hundredths in map NLL should not be read as differences in true habitat accuracy~\cite{radoux2020reference}.
+
+\begin{table}[t]
+\centering
+\caption{Agreement of the USGS seafloor character map with towed-video observations (video class found within radius $r$ of the point). Pigeon Point and Santa Cruz are additional blocks not used in the planning experiments.}
+\label{tab:video}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrccccc}
+\toprule
+ & & \multicolumn{3}{c}{3 classes} & \multicolumn{2}{c}{rock vs.\ not} \\
+Block & $n$ & 0\,m & 10\,m & 20\,m & 0\,m & 10\,m \\
+\midrule
+Half Moon Bay & 1082 & 0.55 & 0.79 & 0.90 & 0.70 & 0.89 \\
+Bodega Head & 272 & 0.70 & 0.82 & 0.86 & 0.85 & 0.96 \\
+Pigeon Point & 318 & 0.66 & 0.78 & 0.81 & 0.86 & 0.97 \\
+Santa Cruz & 113 & 0.75 & 0.89 & 0.97 & 0.89 & 0.97 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % =====================================================================
 \section{Discussion}
