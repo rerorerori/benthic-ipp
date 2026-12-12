@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -573,6 +573,9 @@ def run_mission(
     t_grid: Sequence[float] | np.ndarray | None = None,
     model_factory: Callable[[], ProbClassifier] | None = None,
     rho_max_cells: int = DEFAULT_RHO_MAX_CELLS,
+    belief_hook: (
+        Callable[[ProbClassifier, World, Belief, int], dict[str, np.ndarray]] | None
+    ) = None,
 ) -> MissionResult:
     """Execute one complete IPP mission and optionally persist/resume outputs.
 
@@ -693,6 +696,9 @@ def run_mission(
             model_factory=model_factory,
         )
         n_refits += 1
+        if belief_hook is not None:
+            extra_maps = belief_hook(model, world, belief_plan, n_refits - 1)
+            belief_plan = replace(belief_plan, extras=dict(extra_maps))
         rho_rng = make_rng(int(seed) + RHO_SEED_OFFSET + n_refits)
         records.append(
             _evaluate_beliefs(

@@ -50,6 +50,7 @@ class Belief:
     probs: np.ndarray
     entropy: np.ndarray
     mutual_info: np.ndarray
+    extras: dict[str, np.ndarray] | None = None
 
 
 def sample_grid_from_model(
@@ -557,6 +558,22 @@ class BALDGreedyStrategy(_UtilityGreedyBase):
         return belief.mutual_info
 
 
+class IBVGreedyStrategy(_UtilityGreedyBase):
+    """Greedy planner maximizing unobserved map-wide IBV variance reduction per meter.
+
+    # Anyosa, Eidsvik & Pizarro 2023; docs/specs/05c-ibv.md, Sec. 2 & Sec. 2.2
+    """
+
+    name: str = "ibv_greedy"
+
+    def _select_field(self, belief: Belief) -> np.ndarray:
+        if belief.extras is None or "ibv" not in belief.extras:
+            raise ValueError(
+                "ibv_greedy requires belief.extras['ibv']; pass an IBV belief_hook to run_mission."
+            )
+        return belief.extras["ibv"]
+
+
 class ThesisHybridStrategy:
     """Distance-discounted block-entropy global goal + local entropy-guided step.
 
@@ -775,6 +792,13 @@ def make_strategy(
         )
     if name == "bald_greedy":
         return BALDGreedyStrategy(
+            step_m=step_m,
+            n_candidates=n_candidates,
+            obs_radius_m=obs_radius_m,
+            seed=seed,
+        )
+    if name == "ibv_greedy":
+        return IBVGreedyStrategy(
             step_m=step_m,
             n_candidates=n_candidates,
             obs_radius_m=obs_radius_m,
