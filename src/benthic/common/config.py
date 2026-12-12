@@ -11,9 +11,32 @@ from typing import Any
 
 import yaml
 
-# PyYAML implements YAML 1.1, which treats scientific notation without a decimal
-# point (e.g. "1e-3") as a string. Match unquoted scientific-notation floats explicitly.
-_SCI_FLOAT_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?[eE][+-]?\d+$")
+
+class _ConfigLoader(yaml.SafeLoader):
+    """SafeLoader that also resolves YAML 1.2 floats such as ``1e-3``.
+
+    PyYAML implements YAML 1.1, where an unquoted ``1e-3`` (no decimal point) is
+    read as a string. This loader adds a float resolver for that form, so config
+    files and ``--set`` overrides agree. Quoted values stay strings.
+    """
+
+
+_ConfigLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(
+        r"""^(?:[-+]?[0-9][0-9_]*\.[0-9_]*(?:[eE][-+]?[0-9]+)?
+        |[-+]?[0-9][0-9_]*[eE][-+]?[0-9]+
+        |[-+]?\.[0-9_]+(?:[eE][-+]?[0-9]+)?
+        |[-+]?\.(?:inf|Inf|INF)
+        |\.(?:nan|NaN|NAN))$""",
+        re.X,
+    ),
+    list("-+0123456789."),
+)
+
+
+def _yaml_load(stream: Any) -> Any:
+    return yaml.load(stream, Loader=_ConfigLoader)  # SafeLoader subclass: no arbitrary objects
 
 
 def parse_override_value(raw: str) -> Any:
@@ -22,16 +45,7 @@ def parse_override_value(raw: str) -> Any:
     Handles int, float (including scientific notation like ``1e-3``), bool, None,
     str, and inline YAML lists/dicts.
     """
-    value = yaml.safe_load(raw)
-    stripped = raw.strip()
-    is_quoted = (
-        len(stripped) >= 2
-        and stripped[0] == stripped[-1]
-        and stripped[0] in ("'", '"')
-    )
-    if isinstance(value, str) and not is_quoted and _SCI_FLOAT_RE.match(stripped):
-        return float(stripped)
-    return value
+    return _yaml_load(raw)
 
 
 def apply_overrides(
@@ -73,7 +87,7 @@ def load_config(
     """Load a YAML configuration file and optionally apply ``--set`` overrides."""
     config_path = Path(path)
     with config_path.open("r", encoding="utf-8") as fh:
-        loaded = yaml.safe_load(fh)
+        loaded = _yaml_load(fh)
 
     if loaded is None:
         config: dict[str, Any] = {}

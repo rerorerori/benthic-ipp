@@ -31,6 +31,22 @@ def test_load_config(sample_config_path: Path) -> None:
     assert cfg["model"]["use_ard"] is False
 
 
+def test_load_config_scientific_floats(tmp_path: Path) -> None:
+    """Unquoted scientific notation in a YAML file is a float; quoted stays str."""
+    path = tmp_path / "sci.yaml"
+    path.write_text(
+        'model:\n  lr: 1e-3\n  wd: 1.0e-4\n  tag: "1e-3"\n  n: 10\n  v: 1.5\n',
+        encoding="utf-8",
+    )
+    cfg = load_config(path)
+    assert isinstance(cfg["model"]["lr"], float)
+    assert cfg["model"]["lr"] == pytest.approx(1e-3)
+    assert cfg["model"]["wd"] == pytest.approx(1e-4)
+    assert cfg["model"]["tag"] == "1e-3"
+    assert cfg["model"]["n"] == 10 and isinstance(cfg["model"]["n"], int)
+    assert cfg["model"]["v"] == pytest.approx(1.5)
+
+
 def test_config_set_overrides_types_and_cli(sample_config_path: Path) -> None:
     """--set overrides parse scientific floats, ints, bools, and strings cleanly."""
     parser = add_config_args(argparse.ArgumentParser())
