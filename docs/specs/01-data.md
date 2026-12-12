@@ -97,5 +97,18 @@ M1a kararları (bkz. `docs/reports/antigravity-m1a-data-survey.md` son bölüm):
 |---|---|---|
 | USGS DS 781 — Offshore of Half Moon Bay (bathy, backscatter, seafloor character, habitat) | Kamu malı (USGS) | Cochrane, G.R., et al., 2014, USGS Open-File Report 2014-1214, https://doi.org/10.3133/ofr20141214 |
 | USGS DS 781 — Offshore of Bodega Head (bathy, backscatter, seafloor character, habitat) | Kamu malı (USGS) | Johnson, S.Y., et al., 2015, USGS Open-File Report 2015-1140, https://doi.org/10.3133/ofr20151140 |
-| USGS DS 781 — video gözlemleri (F307NC, L908NC) | Kamu malı (USGS) | California State Waters Map Series Data Catalog, USGS Data Series 781, https://pubs.usgs.gov/ds/781/ |
+| USGS DS 781 — Offshore of Pigeon Point (bathy, backscatter, seafloor character, habitat) | Kamu malı (USGS) | Cochrane, G.R., et al., 2015, USGS Open-File Report 2015-1232, https://doi.org/10.3133/ofr20151232 |
+| USGS DS 781 — Offshore of Santa Cruz (bathy, backscatter, seafloor character, habitat) | Kamu malı / CC0 1.0 (USGS) | Cochrane, G.R., et al., 2016, USGS Open-File Report 2016-1024, https://doi.org/10.3133/ofr20161024 |
+| USGS DS 781 — video gözlemleri (F307NC, L908NC, S2210MB) | Kamu malı (USGS) | California State Waters Map Series Data Catalog, USGS Data Series 781, https://pubs.usgs.gov/ds/781/ |
 | Seafloor character yöntemi | — | Cochrane, G.R., 2008, Video-supervised classification of sonar data for mapping seafloor habitat, in Reynolds & Greene (eds.), Marine habitat mapping technology for Alaska, Alaska Sea Grant, p. 185–194 |
+
+## M1c — Ek USGS blokları (Emre onayı: 2026-12-12)
+
+Bölgeler arası genelleme çeşitliliği, M5 için ek görev pencereleri ve bağımsız video gözlem doğrulaması amacıyla iki ek UTM Zone 10N USGS CSMP bloğu (`role: "extra"`) `configs/data_manifest.yaml` dosyasına eklenmiş ve mevcut `prepare_data.py` → `make_features.py` hattıyla işlenmiştir (mevcut `offshore_half_moon_bay` ve `offshore_bodega_head` girdileri ve işlenmiş dosyaları değişmez):
+
+- **`offshore_pigeon_point` (`role: "extra"`, OFR 2015–1232):** 124.48 MiB, 3 backscatter sensörü (Reson 8101, Reson 7125, SWATHplus), `SUBSTRATE 1–4` HMB ile birebir (ek kod yok), `F307NC` video seyri (318 eşleşen nokta).
+- **`offshore_santa_cruz` (`role: "extra"`, OFR 2016–1024):** 263.82 MiB, tek birleşik 2 m SWATHplus backscatter (dikişsiz), `SUBSTRATE 1–4` HMB ile birebir + `<%0.1` kod `5` (*Hard anthropogenic material*), bağımsız 3. video seyri `S2210MB` (113 eşleşen nokta). *Not:* Kaya oranı (`%3.87`) seçim ölçütü 4'ün (`≥ %5`) altındadır; ölçüt 4 sağlanmadı, gerekçe: bağımsız video seyri + tek dikişsiz backscatter + alternatifler daha zayıf.
+- **Minimal hat uyarlamaları:**
+  - `configs/label_map.yaml` içine `block_overrides: {offshore_santa_cruz: {ignore_substrate: [5]}}` eklendi ve `src/benthic/data/labels.py` bu geçersiz kılmayı okuyacak şekilde güncellendi (kod 5 diskte `255` / ignore).
+  - `src/benthic/data/tiles.py` içinde `role: "extra"` değeri `"test"` ile aynı davranacak şekilde (`split="test"`) kabul edildi.
+- **Kabul ölçütleri:** T1c.1 (manifest şeması, URL benzersizliği, mevcut bloklar değişmemiş), T1c.2 (sentetik `block_overrides` ve `extra` karo testi), T1c.3 (`@pytest.mark.data`, HMB ve Bodega Head `label.tif` piksel piksel geriye dönük uyumluluk), T1c.4 (`@pytest.mark.data`, yeni bloklarda `EPSG:32610`, 5 m, `label ⊆ {0,1,2,255}`, `features.tif` bantları `features_meta.json` ile aynı).

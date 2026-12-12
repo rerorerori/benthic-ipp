@@ -47,6 +47,12 @@ substrate_to_class:
   3: 2
   4: 1
 
+# M1c: blok bazli minimal gecersiz kilmalar (mevcut HMB/Bodega davranisi degismez).
+# Santa Cruz'da kod 5 (Hard anthropogenic material, <%0.1) diskte 255 (ignore) olarak dislanir.
+block_overrides:
+  offshore_santa_cruz:
+    ignore_substrate: [5]
+
 blocks:
   offshore_half_moon_bay:
     source_layer: "SeafloorCharacter_OffshoreHalfMoonBay.zip"

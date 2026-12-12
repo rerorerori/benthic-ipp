@@ -46,7 +46,7 @@ def generate_tiles(
     Args:
         valid: 2D uint8 validity mask (1=valid, 0=invalid).
         label: 2D uint8 disk label array (classes 0..K-1, nodata=255).
-        role: ``"dev"`` (spatial block split train/val/test) or ``"test"`` (all ``"test"``).
+        role: ``"dev"`` (spatial split), ``"test"``, or ``"extra"`` (all ``"test"``).
         res_m: Grid resolution in meters.
         patch_px: Square patch width/height in pixels.
         stride_px: Candidate center step in pixels.
@@ -59,8 +59,8 @@ def generate_tiles(
     Returns:
         DataFrame with columns ``["row", "col", "split", "label"]``.
     """
-    if role not in ("dev", "test"):
-        raise ValueError(f"role must be 'dev' or 'test', got {role!r}.")
+    if role not in ("dev", "test", "extra"):
+        raise ValueError(f"role must be 'dev', 'test', or 'extra', got {role!r}.")
     if valid.shape != label.shape or valid.ndim != 2:
         raise ValueError(f"Shape mismatch: valid={valid.shape}, label={label.shape}.")
     if patch_px < 1 or stride_px < 1:
