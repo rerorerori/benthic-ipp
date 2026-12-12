@@ -1,0 +1,140 @@
+% Paper skeleton: calibration and informative path planning for benthic substrate mapping.
+% Status (2026-12-12): Introduction, Related Work, Method and Experimental Design drafted;
+% Results/Discussion are placeholders to be filled from M5, M5b and M5c reports.
+% Markers: \todo{...} = text still to be written; \verify{...} = claim or citation to check before submission.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\verify}[1]{\textcolor{orange}{[VERIFY: #1]}}
+\newcommand{\nll}{\mathrm{NLL}}
+\newcommand{\ece}{\mathrm{ECE}}
+
+\begin{document}
+
+\title{Does Calibration Matter for Informative Path Planning?\\
+A Controlled Study of In-Mission Benthic Substrate Mapping}
+
+\author{\IEEEauthorblockN{\todo{Author name(s)}}
+\IEEEauthorblockA{\todo{Affiliation}\\
+\todo{e-mail}}}
+
+\maketitle
+
+\begin{abstract}
+Uncertainty-driven informative path planning (IPP) promises more informative autonomous underwater vehicle (AUV) surveys than fixed coverage patterns, but the planner can only be as good as the uncertainty it is given. Prior work compares uncertainty quantification methods against each other, which confounds calibration with the model class. We isolate calibration as an experimental variable. On real multibeam bathymetry and backscatter from the U.S.\ Geological Survey California State Waters Mapping Program, we simulate camera-equipped AUV missions over 1\,km windows in which a three-class substrate model is learned from scratch from the labels observed along the track. Holding the model fixed, we temper its predictive distribution to make it over- or under-confident, recalibrate it in mission from the observed cells alone, and separate the effect of calibration on \emph{which data are collected} from its effect on \emph{the reported map}. We compare greedy entropy and BALD planners, a path-cost entropy planner and a map-wide variance-reduction planner inspired by integrated Bernoulli variance against a budget-matched lawnmower, with pre-registered paired tests over 20 windows in two regions. \todo{One to two sentences with the main quantitative findings from M5, M5b and M5c.} We also show that evaluating against a reference map derived from the same acoustic inputs can reorder methods relative to independent video observations, and report both.
+\end{abstract}
+
+\begin{IEEEkeywords}
+informative path planning, uncertainty calibration, active learning, benthic habitat mapping, autonomous underwater vehicles
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+Broad-scale acoustic surveys map the seafloor quickly, but the habitat classes that matter ecologically are confirmed only by close-range imagery, which an AUV can collect along a narrow track of a few kilometres per dive~\cite{brown2011benthic,lecours2015spatial,misiuk2024benthic}. Deciding \emph{where} to image is therefore a central problem in benthic habitat mapping. Uncertainty-driven sampling has been studied for this purpose since early Gaussian-process (GP) habitat classifiers~\cite{rigby2010toward}, through multimodal models that link bathymetry to imagery~\cite{rao2017multimodal}, to Bayesian neural network active sampling and feature-space exploration for initial surveys~\cite{shields2020towards,shields2023feature}. Spatial statistics offers map-wide design criteria such as the expected reduction of integrated Bernoulli variance (IBV)~\cite{anyosa2023adaptive}.
+
+All of these planners consume a model's predictive uncertainty. If that uncertainty is miscalibrated, a planner may chase spurious uncertainty or ignore genuine errors. Shields \emph{et al.}\ note that uncertainty has no ground truth and is hard to validate~\cite{shields2020towards}. In semantic mapping, R\"uckin \emph{et al.}\ found that a non-Bayesian network's entropy correlates poorly with its errors and degrades active learning~\cite{ruckin2023informative}. In multi-vehicle oil-spill monitoring, Casado-P\'erez \emph{et al.}\ found that the choice of uncertainty model explains far more of the final error than the choice of planner, and that deep ensembles become overconfident on self-collected data~\cite{casadoperez2026better}. These studies compare \emph{different models}, so calibration is confounded with the model class, its accuracy and its training procedure. To our knowledge, no study has held a classifier fixed, manipulated only its calibration, and measured the consequence for path planning.
+
+We address this gap in a setting that is close to a real survey: the substrate model is trained from scratch during each simulated mission, using only the labels observed along the AUV track, on real multibeam bathymetry and backscatter. Our contributions are:
+\begin{enumerate}
+  \item A controlled calibration intervention for classification IPP: the same model's predictive samples are tempered to be over- or under-confident, and the planner-facing belief is separated from the belief used to evaluate the map, so the effect of calibration on data collection is measured apart from its effect on the reported map (Sec.~\ref{sec:calib}).
+  \item In-mission recalibration from observed cells alone, using spatially blocked cross-validation along the track, compared with an oracle temperature fitted on the full window (Sec.~\ref{sec:recal}).
+  \item A map-wide variance-reduction planner inspired by IBV~\cite{anyosa2023adaptive}, derived for a multi-class sparse variational GP with the delta method (Sec.~\ref{sec:ibv}).
+  \item A pre-registered evaluation over 20 windows in two regions against a budget-matched lawnmower, together with an analysis of reference-map bias: the labels are derived from the same acoustic inputs as the features, so we report agreement with the reference map and with independent towed-video observations separately (Sec.~\ref{sec:refbias}).
+\end{enumerate}
+Code, configuration and pre-registration documents are available at \todo{repository URL}.
+
+% =====================================================================
+\section{Related Work}
+\subsection{Adaptive sampling for benthic habitat mapping}
+Rigby \emph{et al.}\ used GP classification to produce probabilistic habitat maps and selected the most informative AUV mission by Monte Carlo simulation~\cite{rigby2010toward}. Rao \emph{et al.}\ learned joint representations of AUV imagery and ship-borne bathymetry to infer visual classes from bathymetry alone~\cite{rao2017multimodal}. Shields \emph{et al.}\ predicted visual habitat classes from bathymetric features with Bayesian neural networks, separated aleatoric and epistemic uncertainty, and showed that epistemic sampling yields more complete models with fewer labels~\cite{shields2020towards}; they later planned initial surveys by exploring bathymetric feature space without labels~\cite{shields2023feature}. Self-supervised representations of seafloor imagery and remote-sensed maps have been used to infer visual classes and their uncertainty over large areas~\cite{yamada2022geoclr,liang2025selfsupervised}. Anyosa \emph{et al.}\ derived sequential designs that minimise the expected IBV of a spatial logistic model for benthic habitat mapping~\cite{anyosa2023adaptive}. Calibrated substrate maps have been produced from the same USGS data source we use~\cite{bathymatch2026}\verify{BathyMatch publication}, but offline and without a planner. Our work differs in combining real bathymetry and backscatter, a model learned from scratch in mission, a budget-matched coverage baseline, and calibration as a controlled variable.
+
+\subsection{Uncertainty and calibration in active learning and IPP}
+Temperature scaling is the standard post-hoc calibration method for classifiers~\cite{guo2017calibration}. BALD selects inputs that maximise the mutual information between predictions and model parameters~\cite{houlsby2011bayesian}. Deep ensembles~\cite{lakshminarayanan2017simple} are often reported to be better calibrated and better for active learning than Monte Carlo dropout~\cite{beluch2018power}, but such comparisons change the model, not only its calibration. Actively collected labels are not an i.i.d.\ sample of the target distribution, which biases risk and calibration estimates~\cite{farquhar2021statistical}. Evidential deep learning (EDL)~\cite{sensoy2018evidential} gives single-pass uncertainty, but its epistemic estimates have been questioned~\cite{jurgens2024epistemic,shen2024mirage}. In IPP, R\"uckin \emph{et al.}\ reported calibration error alongside planning performance for Bayesian and non-Bayesian segmentation networks~\cite{ruckin2023informative}, and Casado-P\'erez \emph{et al.}\ compared EDL, ensembles, Monte Carlo dropout and GPs in closed-loop regression~\cite{casadoperez2026better}. Neither manipulates the calibration of a fixed model.
+
+\subsection{Reference data and validation in seafloor mapping}
+Accuracy should be assessed against independent observations at probability-sampled locations~\cite{olofsson2014good}. When reference errors are correlated with the errors of the evaluated map, accuracy is overestimated and methods that share the reference's errors are favoured~\cite{foody2010assessing,radoux2020reference}. Spatially autocorrelated data require blocked validation~\cite{roberts2017cross}. The USGS seafloor character maps we use as labels were produced by a video-supervised classification of rugosity and backscatter~\cite{cochrane2008video}\verify{Cochrane reference}, i.e.\ from inputs closely related to our features.
+
+% =====================================================================
+\section{Problem Setting and Method}
+\subsection{Data and labels}\label{sec:data}
+We use multibeam bathymetry, backscatter and seafloor character rasters from the USGS California State Waters Map Series~\cite{usgs_ds781}, resampled to a common 5\,m grid in UTM zone 10N, for Offshore Half Moon Bay (HMB) and Offshore Bodega Head \todo{block-specific OFR citations}. Labels follow the substrate digit of the seafloor character code, merged into three classes: smooth low-backscatter sediment, smooth high-backscatter sediment, and rugose (rock) \todo{exact code mapping and class fractions}. Towed-video observation points provide an independent but imperfect check (Sec.~\ref{sec:refbias}).
+
+\subsection{Features}
+At every cell we compute 17 hand-crafted features: depth, slope, sine and cosine of aspect, plan and profile curvature, vector ruggedness measure at radii 3 and 9 cells~\cite{sappington2007vrm}, bathymetric position index at two scales~\cite{lundblad2006bpi}, backscatter, and the local mean, standard deviation and median of backscatter at radii 3 and 9 cells. Labels and backscatter source are never used as features. \todo{One sentence on the negative result of a self-supervised encoder, if kept.}
+
+\subsection{Mission simulation}
+A mission takes place in a $1\,\mathrm{km}\times1\,\mathrm{km}$ window ($200\times200$ cells). The vehicle starts with a 200\,m initial transect shared by all strategies, moves in 25\,m steps, and observes the true label of every valid cell within 2.5\,m of its track (camera footprint). The model is refit every 500\,m of travel exactly, using all labels observed so far, and the belief over all cells is recomputed. Missions end when the path budget $B\in\{4000,5500,8000\}$\,m is spent. Adaptive strategies are run once at $B=8000$\,m and evaluated at intermediate budgets on the same trajectory.
+
+\subsection{Models}
+The primary model is a sparse variational GP classifier~\cite{hensman2015scalable} with one independent latent function per class, an ARD squared-exponential kernel, 128 inducing points and a softmax likelihood. Predictive samples are obtained by sampling the latent marginals and applying the softmax. The secondary model is a deep ensemble~\cite{lakshminarayanan2017simple} of five two-layer MLPs. Hyperparameters were selected on two pilot windows under the lawnmower only.
+
+\subsection{Strategies}
+\emph{Lawnmower}: a boustrophedon pattern whose lane spacing is chosen so that the pattern exactly uses the remaining budget (budget-matched coverage). \emph{Random}: a uniformly random heading among 16 candidates. \emph{Entropy-greedy} and \emph{BALD-greedy}: choose among 16 candidate steps the one maximising the summed predictive entropy or mutual information~\cite{houlsby2011bayesian} of unobserved cells per metre. \emph{Path-cost entropy planner}: selects a global goal region that maximises accumulated entropy against travel cost and replans every 300\,m \todo{one-sentence precise description}. \emph{IBV-greedy}: Sec.~\ref{sec:ibv}.
+
+\subsection{Calibration intervention}\label{sec:calib}
+Let $p_s(x)\in\Delta^{K-1}$, $s=1,\dots,S$, be the predictive samples at cell $x$. We define tempered samples
+\begin{equation}
+p_s^{(T)}(x) = \mathrm{softmax}\!\left(\log p_s(x)/T\right),
+\end{equation}
+which for the GP equals scaling each latent sample by $1/T$ (mean and variance together) and for an ensemble equals dividing each member's logits by $T$. The predictive mean, entropy and BALD are computed from the tempered samples. $T<1$ makes the model over-confident and $T>1$ under-confident.
+
+\textbf{Guidance versus reconstruction.} At every refit the model is trained once and sampled once. The planner sees only the tempered belief. The map is evaluated both with the tempered belief ($\nll_\mathrm{plan}$) and with the untempered belief of the same model ($\nll_\mathrm{recon}$). Differences in $\nll_\mathrm{recon}$ between temperatures can only arise through the data the planner chose to collect; differences in $\nll_\mathrm{plan}$ also include the direct effect of miscalibration on the reported map. The lawnmower and random trajectories do not depend on the belief, so their $\nll_\mathrm{recon}$ is identical across temperatures, which we verify as a control.
+
+\textbf{When can temperature change a planner's choice?} For $K=2$, entropy, least-confidence and margin are monotone in $|z_1-z_2|$ and therefore rank inputs identically for every $T>0$. For $K\geq3$ this no longer holds. For logits $a=(2,2,-3)$ and $b=(1.2,0,0)$, the entropy of $a$ exceeds that of $b$ at $T=0.5$ ($0.693$ vs.\ $0.535$\,nats) but not at $T=1$ ($0.713$ vs.\ $0.923$). BALD depends on $T$ even for $K=2$, and planners that accumulate uncertainty against travel cost depend on its absolute scale. The size of the effect in a closed loop is therefore an empirical question.
+
+\subsection{In-mission recalibration}\label{sec:recal}
+Every 1000\,m, the observed cells are split along the track into 250\,m segments assigned round-robin to three folds. For each fold a copy of the model is trained on the other two folds and predicts the held-out fold; $T$ is chosen on a log-spaced grid over $[0.25,4]$ to minimise the negative log-likelihood of the pooled held-out predictions. The resulting $T_\mathrm{cv}$ is applied to the planner's belief and to the reported map until the next recalibration. Because the observed cells are selected by the planner, $T_\mathrm{cv}$ may be biased~\cite{farquhar2021statistical}; we therefore also compute, at every refit, the oracle temperature $T_\mathrm{or}$ fitted on all valid cells of the window, which is not available in practice but bounds what recalibration can achieve.
+
+\subsection{IBV-inspired map-wide variance reduction}\label{sec:ibv}
+Per-cell criteria ignore the effect of an observation on the rest of the map. Following the idea of IBV~\cite{anyosa2023adaptive}, we score a cell $c$ by the expected reduction of Bernoulli variance $\sum_k p_{jk}(1-p_{jk})$ over a random reference set $\mathcal{R}$ of $M=1024$ cells. A pseudo-observation of latent $f_k$ at $c$ with noise variance $\tau^2$ reduces the latent variance at $j$ by $\mathrm{Cov}_k(c,j)^2/(\mathrm{Var}_k(c)+\tau^2)$. With the one-versus-rest approximation $\partial p/\partial f\approx p(1-p)$ and $\mathbb{E}_y[p'(1-p')]=p(1-p)-\mathrm{Var}_y(p')$, the expected Bernoulli-variance reduction is
+\begin{equation}
+u(c)=\sum_{k=1}^{K}\sum_{j\in\mathcal{R}}\bigl(p_{jk}(1-p_{jk})\bigr)^2\,\frac{\mathrm{Cov}_k(c,j)^2}{\mathrm{Var}_k(c)+\tau^2},
+\end{equation}
+computed from the variational posterior of the sparse GP. IBV-greedy uses $u$ in place of entropy in the greedy planner. This is a delta-method approximation for a multi-class GP, not a reproduction of the original spatial logistic model with a Laplace approximation.
+
+% =====================================================================
+\section{Experimental Design}\label{sec:design}
+\textbf{Windows.} Non-overlapping 1\,km windows with at least 90\% valid cells and at least 5\% of each class were drawn with a fixed seed: 2 pilot and 10 evaluation windows in HMB and 10 evaluation windows in Bodega Head. Each condition is run with three seeds.
+
+\textbf{Metrics.} The primary metric is the negative log-likelihood of the map over all valid cells of the window; we also report expected calibration error (15 bins), accuracy, the same metrics on unobserved cells, the Spearman correlation between planner uncertainty and per-cell loss on unobserved cells, and trajectory overlap between conditions.
+
+\textbf{Statistics.} All hypotheses, metrics and tests were fixed in writing before the corresponding experiments \todo{cite repository docs/specs}. The analysis unit is the window (seed means first). We use exact two-sided Wilcoxon signed-rank tests with Holm correction within each family, the median paired difference as effect size, and window-level bootstrap 95\% confidence intervals. A difference whose interval lies within $\pm0.01$\,nats is called practically equivalent. Family M5 compares each adaptive strategy with the lawnmower per region and budget (24 tests); Family A tests $T\in\{0.5,2\}$ against $T=1$ on $\nll_\mathrm{recon}$ (18 tests, regions pooled, $n=20$); Family B tests in-mission recalibration (18 tests); Family C compares IBV-greedy with the other strategies (9 tests, exploratory).
+
+% =====================================================================
+\section{Results}\label{sec:results}
+\subsection{Adaptive planning versus budget-matched coverage}
+\todo{M5: Table of median $\Delta\nll$ vs.\ lawnmower per strategy, budget and region with CIs and Holm p; NLL-vs-distance curves figure; note myopic behaviour of BALD-greedy observed in the pilot.}
+
+\subsection{Effect of a calibration intervention}
+\todo{M5b Family A: $\Delta\nll_\mathrm{recon}$ for $T=0.5$ and $T=2$ vs.\ $T=1$; equivalence statements; trajectory overlap and uncertainty--error correlation as mechanism.}
+
+\subsection{In-mission recalibration}
+\todo{M5b Family B: reported-map NLL with $T_\mathrm{cv}$ vs.\ $T=1$; guidance effect; $\log T_\mathrm{cv}$ vs.\ $\log T_\mathrm{or}$ over the mission.}
+
+\subsection{Map-wide variance reduction}
+\todo{M5c Family C: IBV-greedy vs.\ lawnmower, entropy and BALD; spatial spread metrics.}
+
+\subsection{Reference-map bias}\label{sec:refbias}
+\todo{Agreement of the USGS map itself with video (e.g.\ 3-class agreement in additional blocks); model agreement with map vs.\ video at 0/10/20\,m buffers; any rank reversals.}
+
+% =====================================================================
+\section{Discussion}
+\todo{Interpretation per pre-registered rules; relation to the finding that model choice dominates planner choice~\cite{casadoperez2026better}; limitations: simulated camera with perfect labels unless noise condition, labels derived from acoustics, two regions, 1\,km windows, greedy planners only; implications for real AUV surveys and future field validation.}
+
+\section{Conclusion}
+\todo{Three to four sentences.}
+
+\section*{Acknowledgment}
+\todo{Funding/advisor. Statement on the use of AI tools for code generation and drafting, consistent with the venue policy.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
