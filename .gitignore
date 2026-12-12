@@ -1,0 +1,17 @@
+# Virtual environments
+.venv/
+
+# Data and experiment outputs (keep selected figures)
+data/
+results/*
+!results/figures/
+
+# Python / build / cache artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Model checkpoints
+*.ckpt
