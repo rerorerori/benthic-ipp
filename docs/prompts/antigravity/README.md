@@ -1,0 +1,21 @@
+# Antigravity görev promptları
+
+Her dosya, Antigravity'ye **tek başına** yapıştırılacak bir görevdir. Yapıştırma sırası: önce `AG-00-ortak.md` bloğu, sonra görev dosyasının bloğu.
+Her görev bitince Emre, Claude Code'a "AG-NN bitti" der; Claude Code branch'i denetler (testleri koşar, kodu okur, sayıları yeniden üretir).
+
+| Prompt | Modül | Tür | Ne zaman verilir | Bağımlı |
+|---|---|---|---|---|
+| [AG-01](AG-01-ortam-metrikler.md) | M0 | uv ortamı + config/tohum + kalibrasyon metrikleri ve testleri | Hemen | — |
+| [AG-02](AG-02-veri-kesfi.md) | M1a | Veri envanteri + indirme listesi (indirme yok) | Hemen, AG-01 ile paralel | — |
+| AG-03 | M1b | İndirme + hizalama + karo + mekânsal bölme | AG-02 raporu Emre onaylı + AG-01 main'de | M0, M1a |
+| AG-04 | M3 | Olasılıksal sınıflandırıcılar (sentetik veriyle) | AG-01 main'de; AG-03 ile paralel | M0 |
+| AG-05 | M4 | IPP benzetimi + stratejiler (sentetik dünya) | AG-01 main'de; AG-03/04 ile paralel | M0 |
+| AG-06 | M2 | Öznitelikler (el yapımı + SSL) | AG-03 main'de | M1b |
+
+AG-03 ve sonrası, önceki görevlerin çıktısına göre Claude Code tarafından yazılır.
+
+## Emre için kontrol listesi (her Antigravity çıktısında)
+- [ ] Yalnızca promptta izin verilen dosyalara dokunulmuş mu? (`git diff --stat main...antigravity/<görev>`)
+- [ ] Rapordaki pytest/ruff çıktısı gerçek mi? (Claude Code yeniden koşar.)
+- [ ] İzinsiz veri indirilmiş mi? (`data/` klasörü)
+- [ ] Testlerdeki beklenen değerler elle/analitik mi hesaplanmış, yoksa kodun çıktısından mı kopyalanmış?
