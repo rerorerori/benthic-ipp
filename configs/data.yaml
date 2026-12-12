@@ -1,0 +1,23 @@
+# M1b data alignment, tiling, and spatial block split configuration
+manifest_path: "configs/data_manifest.yaml"
+label_map_path: "configs/label_map.yaml"
+raw_dir: "data/raw"
+processed_dir: "data/processed"
+figures_dir: "results/figures"
+
+grid:
+  crs: "EPSG:32610"
+  res_m: 5.0
+
+tiles:
+  patch_px: 32
+  stride_px: 16
+  min_valid_frac: 0.9
+
+split:
+  block_m: 1000.0
+  ratios:
+    train: 0.6
+    val: 0.2
+    test: 0.2
+  seed: 42
