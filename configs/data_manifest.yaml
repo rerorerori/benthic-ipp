@@ -134,3 +134,110 @@ blocks:
         content_length_bytes: 182145
         sha256: null
         notes: "Nokta shapefile, cruise L908NC; blok sinirina kirpilir. MAJOR_GEO alani F307NC ile ayni sema (M1b'de dogrulanir)."
+
+  # --- M1c (AG-09): Ek USGS CSMP bloklari (role: extra, HTTP HEAD dogrulandi 2026-12-12) ---
+  - name: "offshore_pigeon_point"
+    display_name: "Offshore of Pigeon Point, California"
+    role: "extra"
+    publication: "USGS Open-File Report 2015-1232"
+    citation: "Cochrane, G.R., et al., 2015, California State Waters Map Series—Offshore of Pigeon Point, California: U.S. Geological Survey Open-File Report 2015-1232, https://doi.org/10.3133/ofr20151232"
+    catalog_url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data_catalog_OffshorePigeonPoint.html"
+    native_crs: "Bathy & SeafloorCharacter: NAD83 / UTM 10N; Backscatter & Habitat: WGS84 / UTM 10N (XML dogrulandi; M1c Asama B'de rasterio ile ayrica dogrulanir)"
+    files:
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/Bathymetry_OffshorePigeonPoint.zip"
+        filename: "Bathymetry_OffshorePigeonPoint.zip"
+        layer: "bathy"
+        size_mb: 76.54
+        content_length_bytes: 80260051
+        sha256: null
+        notes: "2 m GeoTIFF (float32), NAD83 / UTM 10N, aralik [-74.65..-2.20 m]."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/BackscatterA_8101_OffshorePigeonPoint.zip"
+        filename: "BackscatterA_8101_OffshorePigeonPoint.zip"
+        layer: "backscatter"
+        sensor: "Reson 8101"
+        size_mb: 21.38
+        content_length_bytes: 22416002
+        sha256: null
+        notes: "2 m GeoTIFF (39..254), WGS84 / UTM 10N."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/BackscatterB_7125_OffshorePigeonPoint.zip"
+        filename: "BackscatterB_7125_OffshorePigeonPoint.zip"
+        layer: "backscatter"
+        sensor: "Reson 7125"
+        size_mb: 11.95
+        content_length_bytes: 12529962
+        sha256: null
+        notes: "2 m GeoTIFF (0..254), WGS84 / UTM 10N."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/BackscatterC_Swath_OffshorePigeonPoint.zip"
+        filename: "BackscatterC_Swath_OffshorePigeonPoint.zip"
+        layer: "backscatter"
+        sensor: "SWATHplus"
+        size_mb: 11.74
+        content_length_bytes: 12313168
+        sha256: null
+        notes: "2 m GeoTIFF (9.88..65535), WGS84 / UTM 10N; sensor bazli normalizasyon."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/SeafloorCharacter_OffshorePigeonPoint.zip"
+        filename: "SeafloorCharacter_OffshorePigeonPoint.zip"
+        layer: "label"
+        size_mb: 2.04
+        content_length_bytes: 2139449
+        sha256: null
+        notes: "2 m GeoTIFF (VALUE 1..63; SUBSTRATE = VALUE % 10 -> 1..4, ek kod yok) + .tif.vat.dbf, NAD83 / UTM 10N."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshorePigeonPoint/data/Habitat_OffshorePigeonPoint.zip"
+        filename: "Habitat_OffshorePigeonPoint.zip"
+        layer: "habitat_polygons"
+        size_mb: 0.58
+        content_length_bytes: 605368
+        sha256: null
+        notes: "ESRI poligon shapefile (Greene et al. 2007), WGS84 / UTM 10N."
+      - url: "https://pubs.usgs.gov/ds/781/video_observations/data/f307nc_video_observations.zip"
+        filename: "f307nc_video_observations.zip"
+        layer: "video_obs"
+        size_mb: 0.25
+        content_length_bytes: 259539
+        sha256: null
+        notes: "Nokta shapefile, cruise F307NC (2790 eyalet noktasi), WGS84; blok sinirina kirpilir. MAJOR_GEO mevcut."
+
+  - name: "offshore_santa_cruz"
+    display_name: "Offshore of Santa Cruz, California"
+    role: "extra"
+    publication: "USGS Open-File Report 2016-1024"
+    citation: "Cochrane, G.R., et al., 2016, California State Waters Map Series—Offshore of Santa Cruz, California: U.S. Geological Survey Open-File Report 2016-1024, https://doi.org/10.3133/ofr20161024"
+    catalog_url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data_catalog_OffshoreSantaCruz.html"
+    native_crs: "Bathy & SeafloorCharacter: NAD83 / UTM 10N; Backscatter & Habitat: WGS84 / UTM 10N (XML dogrulandi; M1c Asama B'de rasterio ile ayrica dogrulanir)"
+    files:
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Bathymetry_OffshoreSantaCruz.zip"
+        filename: "Bathymetry_OffshoreSantaCruz.zip"
+        layer: "bathy"
+        size_mb: 127.19
+        content_length_bytes: 133369514
+        sha256: null
+        notes: "2 m GeoTIFF (float32), NAD83 / UTM 10N, aralik [-97.66..-0.05 m]."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Backscatter_Swath_OffshoreSantaCruz.zip"
+        filename: "Backscatter_Swath_OffshoreSantaCruz.zip"
+        layer: "backscatter"
+        sensor: "SWATHplus"
+        size_mb: 134.63
+        content_length_bytes: 141168901
+        sha256: null
+        notes: "Tek birlesik 2 m GeoTIFF (1..65535), WGS84 / UTM 10N; blok ici sonar dikisi yok."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/SeafloorCharacter_OffshoreSantaCruz.zip"
+        filename: "SeafloorCharacter_OffshoreSantaCruz.zip"
+        layer: "label"
+        size_mb: 1.46
+        content_length_bytes: 1535487
+        sha256: null
+        notes: "2 m GeoTIFF (VALUE 1..53; SUBSTRATE = VALUE % 10 -> 1..5; kod 5 Hard anthropogenic <%0.1 -> block_overrides ignore) + .tif.vat.dbf, NAD83 / UTM 10N."
+      - url: "https://cmgds.marine.usgs.gov/data/csmp/OffshoreSantaCruz/data/Habitat_OffshoreSantaCruz.zip"
+        filename: "Habitat_OffshoreSantaCruz.zip"
+        layer: "habitat_polygons"
+        size_mb: 0.37
+        content_length_bytes: 383877
+        sha256: null
+        notes: "ESRI poligon shapefile (Greene et al. 2007), WGS84 / UTM 10N."
+      - url: "https://pubs.usgs.gov/ds/781/video_observations/data/s2210mb_video_observations.zip"
+        filename: "s2210mb_video_observations.zip"
+        layer: "video_obs"
+        size_mb: 0.17
+        content_length_bytes: 175868
+        sha256: null
+        notes: "Nokta shapefile, cruise S2210MB (1848 eyalet noktasi; F307NC ve L908NC'den bagimsiz 3. seyir), WGS84; blok sinirina kirpilir. MAJOR_GEO mevcut."
