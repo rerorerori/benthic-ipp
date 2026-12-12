@@ -1,0 +1,54 @@
+# M4 Synthetic World IPP Simulation Configuration (Spec 04, Sec. 8)
+# All simulation parameters live here; zero magic numbers in src/benthic/ipp/.
+
+experiment:
+  name: "m4_synthetic_demo"
+  output_dir: "results/ipp"
+  figure_path: "results/figures/m4_synthetic_demo.png"
+  seeds: [0, 1, 2]
+  strategies:
+    - "lawnmower"
+    - "random"
+    - "entropy_greedy"
+    - "bald_greedy"
+    - "thesis_hybrid"
+
+world:
+  H: 128
+  W: 128
+  K: 3
+  D: 6
+  cell_m: 5.0
+  corr_len_m: 45.0
+  class_props: [0.55, 0.25, 0.20]
+  feature_noise: 0.9
+  world_seed: 42
+
+vehicle:
+  budget_m: 2400.0
+  init_transect_m: 120.0
+  obs_radius_m: 2.5
+  obs_flip_prob: 0.0
+
+planner:
+  step_m: 25.0
+  n_candidates: 16
+  lane_spacing_m: 40.0
+  replan_m: 150.0
+  goal_block_m: 80.0
+  goal_len_m: 200.0
+  thesis_progress_weight: 0.85
+  thesis_entropy_weight: 0.15
+
+model:
+  name: "bootstrap_logistic"
+  n_members: 8
+  c_reg: 1.0
+  max_iter: 200
+  n_samples: 8
+  batch_size: 4096
+
+loop:
+  refit_every_m: 150.0
+  ece_bins: 15
+  overwrite: false
