@@ -1,0 +1,36 @@
+# M2b Self-Supervised Convolutional Autoencoder (CAE) Configuration
+# Spec: docs/specs/02-features.md §M2b.2–M2b.5
+
+processed_dir: "data/processed"
+dev_block: "offshore_half_moon_bay"
+blocks:
+  - "offshore_half_moon_bay"
+  - "offshore_bodega_head"
+
+# "depth_bs" (2 channels: local relief + backscatter) or "depth" (1 channel: local relief only)
+variant: "depth_bs"
+
+# Patch geometry and validity (matches M1b tile rule: 32x32 px, <=10% invalid -> >=922/1024 valid)
+patch_px: 32
+max_invalid_frac: 0.10
+relief_scale_samples: 50000
+
+model:
+  latent_dim: 32
+  conv_channels: [32, 64, 128]
+
+train:
+  seed: 42
+  device: "cuda"
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  batch_size: 256
+  max_epochs: 60
+  patches_per_epoch: 65536
+  n_val_patches: 8192
+  output_root: "results/m2b"
+
+extract:
+  device: "cuda"
+  infer_batch_size: 4096
+  compression: "deflate"
