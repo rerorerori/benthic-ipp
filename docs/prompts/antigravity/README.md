@@ -7,7 +7,7 @@ Her görev bitince Emre, Claude Code'a "AG-NN bitti" der; Claude Code branch'i d
 |---|---|---|---|---|
 | [AG-01](AG-01-ortam-metrikler.md) | M0 | uv ortamı + config/tohum + kalibrasyon metrikleri ve testleri | Hemen | — |
 | [AG-02](AG-02-veri-kesfi.md) | M1a | Veri envanteri + indirme listesi (indirme yok) | Hemen, AG-01 ile paralel | — |
-| AG-03 | M1b | İndirme + hizalama + karo + mekânsal bölme | AG-02 raporu Emre onaylı + AG-01 main'de | M0, M1a |
+| [AG-03](AG-03-indirme-hizalama.md) | M1b | İndirme (onaylı manifest) + hizalama + video/habitat kontrol + karo + mekânsal bölme | AG-02 raporu Emre onaylı + AG-01 main'de | M0, M1a |
 | AG-04 | M3 | Olasılıksal sınıflandırıcılar (sentetik veriyle) | AG-01 main'de; AG-03 ile paralel | M0 |
 | AG-05 | M4 | IPP benzetimi + stratejiler (sentetik dünya) | AG-01 main'de; AG-03/04 ile paralel | M0 |
 | AG-06 | M2 | Öznitelikler (el yapımı + SSL) | AG-03 main'de | M1b |

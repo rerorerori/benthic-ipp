@@ -27,7 +27,7 @@ M0 ortam + metrikler ──► M1 veri ──► M2 öznitelikler ──► M3 o
 | # | Modül | Spec | Bağımlı | Kod | Denetim | Durum |
 |---|---|---|---|---|---|---|
 | M0 | Repo iskeleti, uv ortamı (CUDA torch), config yükleyici, tohum yönetimi, **kalibrasyon metrikleri** (ACC, makro F1, NLL, Brier, ECE, güvenilirlik diyagramı) | [00](specs/00-env-metrics.md) | — | Antigravity (AG-01) | Claude Code | DONE |
-| M1a | Veri keşfi: USGS Kaliforniya blokları, katman/etiket envanteri, **indirme listesi** (indirme yok) | [01](specs/01-data.md) §1–2 | — | Antigravity (AG-02) | Claude Code + Emre onayı | TODO |
+| M1a | Veri keşfi: USGS Kaliforniya blokları, katman/etiket envanteri, **indirme listesi** (indirme yok) | [01](specs/01-data.md) §1–2 | — | Antigravity (AG-02) | Claude Code + Emre onayı | DONE |
 | M1b | İndirme (onaydan sonra), hizalama, karo, mekânsal blok bölme | [01](specs/01-data.md) §3–5 | M0, M1a | Antigravity | Claude Code | TODO |
 | M2 | Öznitelikler: el yapımı terrain (eğim, pürüzlülük, BPI, backscatter istatistikleri) + öz-denetimli CNN kodlayıcı; doğrusal sonda karşılaştırması | 02 (M1b sonrası yazılacak) | M1b | Antigravity | Claude Code | TODO |
 | M3 | Olasılıksal sınıflandırıcı: seyrek değişimsel GP + derin topluluk (ensemble) temel çizgisi; kalibrasyon raporu | 03 (yazılacak) | M0 (+M2 gerçek veri için) | Antigravity | Claude Code | TODO |
