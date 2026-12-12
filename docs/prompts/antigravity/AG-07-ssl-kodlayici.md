@@ -44,8 +44,11 @@ ADIMLAR
    Ardından T2b.10'u `uv run pytest -m data -q` ile koş.
 6) evaluate.py + eval_features.py (spec §M2b.7): 7 öznitelik seti × {LogisticBaseline, DeepEnsemble} × n ∈ {50, 200,
    1000, tümü} × 10 tohum. Alt örnek tohum başına bir permütasyonun ilk n elemanı ve TÜM SETLERDE AYNI karolar.
-   C / weight_decay yalnızca HMB val ile. HMB test ve Bodega'yı hiçbir seçimde kullanma. Kaldığı yerden devam.
-   Önce §M2b.7.6 yeniden üretim kontrolünü çalıştır (H ve Hb, lojistik, n=tümü = M2a tablosu); tutmazsa DUR ve raporla.
+   C ızgarası {0.001, 0.01, 0.1, 1, 10, 100, 1000}; ensemble weight_decay için en fazla 3 değer öner ve raporda gerekçelendir.
+   Hiperparametre seçimi her n için HMB val'dan tohumlu çekilen min(n, |val|) boyutlu alt kümeyle (n=tümü'de tüm val) yapılır.
+   HMB test ve Bodega'yı hiçbir seçimde kullanma. Kaldığı yerden devam.
+   Önce §M2b.7.6 yeniden üretim kontrolünü çalıştır (H ve Hb, lojistik, n=tümü, ESKİ C ızgarası {0.001..100} = M2a tablosu);
+   tutmazsa DUR ve raporla.
 7) Video kontrolü (§M2b.7.4): HMB'de yalnızca test karelerindeki noktalar; 3 sınıflı ve "kaya vs değil" doğruluk.
 8) İstatistik (§M2b.7.5): Wilcoxon (scipy) + elle yazılmış Holm; aileler spec'te tanımlı. Şekiller (§M2b.7.7).
 
@@ -70,5 +73,5 @@ KABUL
   * Yeniden üretim kontrolü sonucu (§M2b.7.6).
   * Ana tablo: set × model × n × bölge için ACC, makro F1, NLL, Brier, ECE (ortalama ± std); ortak kümeden düşen karo sayıları.
   * İstatistik tablosu (stats.csv özeti: mean_diff, p_raw, p_holm) ve video tablosu (nokta sayılarıyla).
-  * Şekil yolları; kesilen işler (varsa); spec §M2b.10 AÇIK SORULARINA ilişkin gözlemlerin.
+  * Şekil yolları; kesilen işler (varsa); spec §M2b.10 KARARLARINA uyum ve varsa yeni açık sorular.
 ```

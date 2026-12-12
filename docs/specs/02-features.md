@@ -48,6 +48,9 @@ Varsayılan dairesel pencere yarıçapları `radii_px = [3, 9]` hücre (`5 m`'de
   - `features.tif`: 17 bant `float32` (`nodata=NaN`, GeoTIFF bant açıklamaları bant adlarıyla aynı),
   - `feat_valid.tif`: `uint8` (`1`: giriş `valid==1` ve tüm öznitelik bantları sonlu; `0`: diğerleri),
   - `features_meta.json`: bant adları, ölçekler, `feat_valid` istatistikleri, her bandın min/max/ort/std ve işlem süresi.
+- **Sınırlılık notu (2026-12-12):** M2a'da `valid.tif` etiket geçerliliğini de içerir; etiket kapsamı sonar kapsamıyla neredeyse
+  özdeş olduğundan etki ihmal edilebilir ve M2a yeniden üretilmez. M2b kodlayıcısında girdi maskesi doğrudan `isfinite(bathy) & isfinite(bs)`
+  olarak alınır (§M2b.2).
 
 ## 5. Bant Sırası (Varsayılan `radii_px = [3, 9]`, 17 Bant)
 Batimetri grubu (10 bant):
@@ -204,10 +207,15 @@ Bu bölüm M2b'nin asıl çıktısıdır. Protokol, sonuçlara bakılmadan **ön
   kısmı "öğrenilmiş temsil" değil "daha geniş bağlam" olabilir.
 
 ### M2b.7.2 Sınıflandırıcılar ve hiperparametre seçimi
-- **`LogisticBaseline`** (M3, doğrusal sonda): `C` ızgarası M2a ile aynı `{0.001, 0.01, 0.1, 1, 10, 100}`; her (set, `n`, tohum) için
-  HMB **val** NLL'i en düşük olan `C`.
-- **`DeepEnsemble`** (M3): `configs/models.yaml` varsayılanları; yalnızca `weight_decay` küçük bir ızgaradan (`eval_features.yaml`)
-  her set için `n = tümü`, tohum 0'da HMB **val** NLL ile seçilir ve sonra tüm `n` ve tohumlarda sabit tutulur.
+- **Doğrulama etiket bütçesi kuralı:** Az etiket rejiminde (`n = 50, 200, 1000`) 3,009 etiketli tüm HMB `val` kümesini hiperparametre
+  seçiminde kullanmak, etiket bütçesini fiilen aşarak az-etiket performansını gerçekçi olmayan biçimde iyimserleştirir. Bu nedenle her
+  `n` ve tohum `s` için doğrulama da aynı etiket bütçesiyle sınırlandırılır: HMB `val` karolarının tohum `s` ile çekilen permütasyonunun
+  ilk `min(n, |val|)` elemanı (tüm öznitelik setlerinde aynı `val` karoları); `n = tümü` için tüm `val` kümesi kullanılır.
+- **`LogisticBaseline`** (M3, doğrusal sonda): `C` ızgarası `{0.001, 0.01, 0.1, 1, 10, 100, 1000}` (M2a'da `C = 100` üst uçta kaldığı
+  için `1000` eklendi); her `(set, n, tohum)` için yukarıdaki `min(n, |val|)` HMB **val** alt kümesinde NLL'i en düşük olan `C` seçilir.
+- **`DeepEnsemble`** (M3): `configs/models.yaml` varsayılanları; yalnızca `weight_decay` en fazla **3 değerlik** bir ızgaradan
+  (`eval_features.yaml`; değerleri ajan önerir ve raporda gerekçelendirir) her `(set, n)` için (tohum `s`'in — süre kısıtlıysa tohum 0'ın —
+  `min(n, |val|)` HMB **val** alt kümesinde) NLL ile seçilir.
 - HMB **test** ve Bodega Head hiçbir seçimde kullanılmaz. Sıcaklık ölçekleme bu görevde **yok** (M5).
 
 ### M2b.7.3 Etiket sayısı eğrisi
@@ -242,8 +250,10 @@ Bu bölüm M2b'nin asıl çıktısıdır. Protokol, sonuçlara bakılmadan **ön
   0.05/12 ≈ 0.0042 olduğundan anlamlılık ilkesel olarak ulaşılabilirdir. Tüm farkları sıfır olan karşılaştırma "test edilemez" diye raporlanır.
 
 ### M2b.7.6 Yeniden üretim kontrolü
-`H` ve `Hb`, lojistik, `n = tümü` satırları M2a tablosuyla (§M2b.1) aynı olmalıdır (4 ondalıkta; ortak küme M2a kümesiyle aynıysa).
-Uyuşmazsa değerlendirme betiklerine güvenilmeden önce nedeni raporda açıklanır.
+`H` ve `Hb`, lojistik, `n = tümü` satırları, M2a'nın **eski `C` ızgarasıyla** (`{0.001, 0.01, 0.1, 1, 10, 100}`) ve tüm HMB `val`
+kümesiyle çalıştırıldığında M2a tablosuyla (§M2b.1) aynı olmalıdır (4 ondalıkta; ortak küme M2a kümesiyle aynıysa).
+Uyuşmazsa değerlendirme betiklerine güvenilmeden önce nedeni raporda açıklanır. (Ana deney koşuları §M2b.7.2'deki genişletilmiş
+`{0.001, …, 1000}` ızgarasıyla yapılır.)
 
 ### M2b.7.7 Görselleştirme (`results/figures/m2b_*.png`, her biri < 1 MB)
 - `m2b_latent_pca.png`: `Z` ve `Zd` gizil uzayının 2B PCA izdüşümü (sklearn), sınıfa göre renkli; HMB test ve Bodega ayrı paneller;
@@ -278,16 +288,15 @@ Lojistik eğrisi, video kontrolü ve `Z vs H` / `Zd vs Hb` istatistiği **kesilm
 Karşıtsal / diğer SSL yöntemleri, kodlayıcının etiketle ince ayarı (fine-tuning), GP sınıflandırıcı ile değerlendirme, sıcaklık
 ölçekleme, IPP döngüsüne bağlama (M5), UMAP/t-SNE, yeni bağımlılık, mevcut `features/*.py` ve `models/*` değişikliği.
 
-## M2b.10 AÇIK SORULAR (Claude Code/Emre)
-1. **Girdi maskesi ve M2a tutarlılığı:** M2b maskesi `isfinite(bathy) & isfinite(bs)`; M2a `feat_valid` ise etiket geçerliliğini de içeren
-   `valid.tif`'i kullandı. Etki küçük (yalnızca etiket kapsamının geometrisi) ama M2a için de düzeltme gerekir mi?
-2. **SSL doğrulama alanı:** "train+val alanı" kararı, burada train izleri = SSL eğitimi, val izleri = SSL erken durdurma olarak yorumlandı.
-   Alternatif: train+val birlikte eğitim, sabit epoch, doğrulama yok. Onay?
-3. **Birincil metrik NLL**, ACC ikincil olarak önerildi. Onay?
-4. **`C` ızgarası:** M2a'da `H` için `C = 100` ızgaranın üst ucundaydı (M2a AÇIK SORU 5). Yeniden üretim kontrolü için ızgara aynı bırakıldı;
-   genişletilmeli mi (ör. `1000` eklemek)?
-5. **Az etiketle val:** `n = 50`'de bile `C` 3,009 etiketli val kümesiyle seçiliyor; bu standart doğrusal sonda protokolü ama
-   gerçek az-etiket rejimini iyimser gösterir. Kabul mü, yoksa `n ≤ 1000`'de sabit `C` mi?
-6. **Geçersiz piksel doldurma:** geçersiz pikseller `0.0` ile dolduruluyor; maske ek kanal olarak verilmiyor. Yeterli mi?
-7. **Ensemble `weight_decay` ızgarası** değerleri (`models.yaml` varsayılanı 0.5 dahil) planlayıcı tarafından sabitlenmedi; ajan 3 değerle
-   önerir, raporda gerekçelendirir.
+## M2b.10 KARARLAR (2026-12-12)
+Claude Code ve Emre denetimiyle kesinleştirilen tasarım kararları:
+1. **Girdi maskesi:** M2b maskesi `isfinite(bathy) & isfinite(bs)` olarak onaylandı. M2a yeniden üretilmez; `valid.tif` kapsamına
+   ilişkin sınırlılık notu §4'e eklendi (etiket kapsamı ≈ sonar kapsamı, etki ihmal edilebilir).
+2. **SSL doğrulama alanı:** Eğitim = HMB `train` karo izleri, checkpoint seçimi = HMB `val` karo izleri — onaylandı.
+3. **Metrik önceliği:** NLL birincil, doğruluk (ACC) ikincil — onaylandı.
+4. **`C` ızgarası:** Yeni koşularda `{0.001, 0.01, 0.1, 1, 10, 100, 1000}` kullanılır; §M2b.7.6 M2a yeniden üretim kontrolü eski
+   ızgarayla (`{0.001, …, 100}`) yapılır.
+5. **Doğrulama etiket bütçesi:** Her `n` için `C` ve ensemble `weight_decay` seçimi HMB `val`'dan tohumlu çekilen `min(n, |val|)`
+   boyutlu alt kümeyle yapılır (`n = tümü` için tüm `val`); gerekçe §M2b.7.2'de.
+6. **Geçersiz piksel doldurma:** Geçersiz pikseller `0.0` ile doldurulur, ek maske kanalı verilmez — onaylandı.
+7. **Ensemble `weight_decay` ızgarası:** Ajan en fazla 3 değer önerir, yalnızca (5)'teki `val` alt kümesiyle seçer ve raporda gerekçelendirir.
