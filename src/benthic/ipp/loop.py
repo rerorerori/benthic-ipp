@@ -189,6 +189,7 @@ def run_mission(
     exp_name: str = "ipp_run",
     config_snapshot: Mapping[str, Any] | None = None,
     overwrite: bool = False,
+    exact_refit: bool = False,
 ) -> MissionResult:
     """Execute one complete IPP mission and optionally persist/resume outputs.
 
@@ -279,37 +280,109 @@ def run_mission(
     # 3) Main planning & sensing loop until budget exhausted
     mission_obs_rng = make_rng(int(seed) + MISSION_OBS_SEED_OFFSET)
     dist_since_refit = 0.0
+    next_exact_refit_m = (
+        np.floor((state.total_distance_m + BUDGET_EPS) / refit_every_m) + 1.0
+    ) * refit_every_m
     steps_taken = 0
 
     while state.remaining_budget_m > BUDGET_EPS and steps_taken < MAX_MISSION_STEPS:
         target = strategy.next_waypoint(state, world, belief)
-        step = step_vehicle(
-            state=state,
-            target=target,
-            world=world,
-            obs_radius_m=obs_radius_m,
-            obs_flip_prob=obs_flip_prob,
-            rng=mission_obs_rng,
-        )
-        steps_taken += 1
-        if step.distance_m <= GEOM_EPS:
-            break
-
-        dist_since_refit += step.distance_m
-        budget_done = state.remaining_budget_m <= BUDGET_EPS
-        if dist_since_refit >= refit_every_m - BUDGET_EPS or budget_done:
-            belief = _fit_and_build_belief(
-                model=model,
-                world=world,
+        if not exact_refit:
+            step = step_vehicle(
                 state=state,
-                n_samples=n_samples,
-                batch_size=batch_size,
+                target=target,
+                world=world,
+                obs_radius_m=obs_radius_m,
+                obs_flip_prob=obs_flip_prob,
+                rng=mission_obs_rng,
             )
-            n_refits += 1
-            records.append(
-                _evaluate_belief(belief=belief, world=world, state=state, ece_bins=ece_bins)
-            )
-            dist_since_refit = 0.0
+            steps_taken += 1
+            if step.distance_m <= GEOM_EPS:
+                break
+
+            dist_since_refit += step.distance_m
+            budget_done = state.remaining_budget_m <= BUDGET_EPS
+            if dist_since_refit >= refit_every_m - BUDGET_EPS or budget_done:
+                belief = _fit_and_build_belief(
+                    model=model,
+                    world=world,
+                    state=state,
+                    n_samples=n_samples,
+                    batch_size=batch_size,
+                )
+                n_refits += 1
+                records.append(
+                    _evaluate_belief(belief=belief, world=world, state=state, ece_bins=ece_bins)
+                )
+                dist_since_refit = 0.0
+        else:
+            # Split segment at every exact k * refit_every_m threshold crossed along [pos, target].
+            # The strategy decision for `target` does not change; updated belief is used on the
+            # next waypoint selection (docs/specs/05-experiments.md §4).
+            moved_any = False
+            while state.remaining_budget_m > BUDGET_EPS:
+                dx = target[0] - state.x
+                dy = target[1] - state.y
+                rem_seg = float(np.hypot(dx, dy))
+                if rem_seg <= GEOM_EPS:
+                    break
+                dist_to_thresh = next_exact_refit_m - state.total_distance_m
+                if rem_seg >= dist_to_thresh - BUDGET_EPS and dist_to_thresh <= (
+                    state.remaining_budget_m + BUDGET_EPS
+                ):
+                    frac = max(0.0, min(1.0, dist_to_thresh / rem_seg))
+                    sub_target = (state.x + frac * dx, state.y + frac * dy)
+                    step = step_vehicle(
+                        state=state,
+                        target=sub_target,
+                        world=world,
+                        obs_radius_m=obs_radius_m,
+                        obs_flip_prob=obs_flip_prob,
+                        rng=mission_obs_rng,
+                    )
+                    if step.distance_m > GEOM_EPS:
+                        moved_any = True
+                    belief = _fit_and_build_belief(
+                        model=model,
+                        world=world,
+                        state=state,
+                        n_samples=n_samples,
+                        batch_size=batch_size,
+                    )
+                    n_refits += 1
+                    records.append(
+                        _evaluate_belief(belief=belief, world=world, state=state, ece_bins=ece_bins)
+                    )
+                    next_exact_refit_m += refit_every_m
+                else:
+                    step = step_vehicle(
+                        state=state,
+                        target=target,
+                        world=world,
+                        obs_radius_m=obs_radius_m,
+                        obs_flip_prob=obs_flip_prob,
+                        rng=mission_obs_rng,
+                    )
+                    if step.distance_m > GEOM_EPS:
+                        moved_any = True
+                    if state.remaining_budget_m <= BUDGET_EPS:
+                        belief = _fit_and_build_belief(
+                            model=model,
+                            world=world,
+                            state=state,
+                            n_samples=n_samples,
+                            batch_size=batch_size,
+                        )
+                        n_refits += 1
+                        records.append(
+                            _evaluate_belief(
+                                belief=belief, world=world, state=state, ece_bins=ece_bins
+                            )
+                        )
+                    break
+            steps_taken += 1
+            if not moved_any:
+                break
 
     elapsed_s = time.perf_counter() - t0
     curve_df = pd.DataFrame.from_records(records)

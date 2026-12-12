@@ -44,13 +44,14 @@ Bu yüzden M2'deki bölgeler arası aktarım sorunu burada doğrudan ortaya çı
 - Stratejiler: M4'teki beş strateji, kod değişikliği olmadan (yalnızca §4'teki şerit aralığı yardımcı fonksiyonu eklenir).
 - **Başlangıç:** her `(pencere, tohum)` için başlangıç noktası ve `init_transect_m = 200` m'lik ilk düz transekt tohumla belirlenir ve **beş stratejide
   aynıdır** (M4 kuralı). Transekt bütçeden düşer.
-- **Bütçeler:** `B ∈ {3000, 5000, 8000}` m. `refit_every_m = 500`; bütçeler bunun katıdır.
+- **Bütçeler:** `B ∈ {4000, 5500, 8000}` m. `refit_every_m = 500`; bütçeler bunun katıdır. (Sonuç öncesi düzeltme: 1 km × 1 km pencerede 2 şeritli tam tarama + başlangıç köşesine geçiş en az ~3100–3700 m gerektirdiğinden en küçük bütçe 4000 m seçildi.)
 - **Bütçeye göre şerit aralığı (adil karşılaştırma):** her `B` için lawnmower ayrı koşulur. Şerit aralığı, transekt sonundaki konumdan
   başlayarak planlanan **tam** şerit yolunun (başlangıç köşesine geçiş dahil) kalan bütçeye sığdığı **en küçük** aralıktır
   (ikili arama, tolerans 1 m). Fonksiyon: `budget_matched_lane_spacing(world, start_xy, remaining_m) -> float` (`strategies.py`).
-  Kaba değerler: 3 km ≈ 2 şerit, 5 km ≈ 4 şerit, 8 km ≈ 7 şerit.
+  Hesaplanan değerler (`200 × 200`, 5 m, 200 m transekt + köşeye geçiş dahil): `4000 m` → 2 şerit (aralık ≈ 995.1 m),
+  `5500 m` → 3–4 şerit (aralık ≈ 332.5–497.6 m), `8000 m` → 6 şerit (aralık ≈ 199.3 m).
 - **Uyarlanabilir stratejiler** bütçeden habersizdir (miyop). Bu yüzden her `(pencere, tohum)` için **bir kez** `B_max = 8000` ile koşulur ve
-  3000 / 5000 m'deki değerler aynı eğriden okunur. Bunun doğruluğu T5.5 ile güvenceye alınır.
+  4000 / 5500 m'deki değerler aynı eğriden okunur. Bunun doğruluğu T5.5 ile güvenceye alınır.
 - **Döngü değişikliği (gerekli, `loop.py`):** M4 döngüsü yeniden eğitimi eşiği **geçen** adımdan sonra yapıyor ve sayacı sıfırlıyor
   (eğitim noktaları kayıyor: 512, 1037, …). M5 için yeniden eğitim ve değerlendirme **tam olarak** `k · refit_every_m` mesafesinde yapılır:
   eşiği geçen parça eşikte bölünür, araç eşik noktasında gözlemleri işler, model yeniden eğitilir, sonra aynı waypoint'e devam eder

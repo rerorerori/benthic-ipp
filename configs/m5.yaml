@@ -1,0 +1,99 @@
+# M5 Real-Data IPP Experiments Configuration
+# Spec: docs/specs/05-experiments.md (pre-registered; budgets updated to {4000, 5500, 8000} pre-results)
+
+processed_dir: "data/processed"
+output_dir: "results/m5"
+figures_dir: "results/figures"
+windows_csv: "results/m5/windows.csv"
+
+n_classes: 3
+ece_bins: 15
+# M2a H (17 handcrafted bands); label and bs_source are never features
+feature_bands:
+  - depth
+  - slope_deg
+  - aspect_sin
+  - aspect_cos
+  - curv_plan
+  - curv_profile
+  - vrm_r3
+  - vrm_r9
+  - bpi_r3
+  - bpi_r9
+  - bs
+  - bs_mean_r3
+  - bs_std_r3
+  - bs_median_r3
+  - bs_mean_r9
+  - bs_std_r9
+  - bs_median_r9
+
+windows:
+  window_seed: 42
+  win_px: 200
+  stride_px: 100
+  min_valid_frac: 0.90
+  min_class_frac: 0.05
+  blocks:
+    - name: "offshore_half_moon_bay"
+      n_pilot: 2
+      n_eval: 10
+    - name: "offshore_bodega_head"
+      n_pilot: 0
+      n_eval: 10
+
+# Budgets in meters (all multiples of refit_every_m=500; B=4000 fits 2-lane full sweep + corner transit)
+budgets_m: [4000, 5500, 8000]
+seeds: [0, 1, 2]
+
+mission:
+  init_transect_m: 200.0
+  refit_every_m: 500.0
+  step_m: 25.0
+  n_candidates: 16
+  replan_m: 300.0
+  goal_block_m: 200.0
+  goal_len_m: 400.0
+  obs_radius_m: 2.5
+  obs_flip_prob: 0.0
+  lane_spacing_tol_m: 1.0
+  n_samples: 16
+  batch_size: 4096
+
+pilot:
+  budget_m: 8000.0
+  seeds: [0, 1, 2]
+  gp_n_inducing_grid: [64, 128]
+  ensemble_wd_grid: [5.0, 20.0, 50.0]
+
+models:
+  n_classes: 3
+  run_models: ["gp", "ensemble"]
+  gp:
+    n_inducing: 128
+    epochs: 150
+    lr: 5.0e-2
+    train_batch_size: 256
+    n_mc_samples: 64
+    num_likelihood_samples: 16
+    learn_inducing_locations: true
+    kmeans_n_init: 3
+    batch_size: 8192
+    device: "cpu"
+  ensemble:
+    n_members: 5
+    hidden_dims: [64, 64]
+    epochs: 120
+    lr: 1.0e-2
+    weight_decay: 5.0
+    train_batch_size: 128
+    batch_size: 8192
+    device: "cpu"
+
+stats:
+  n_bootstrap: 10000
+  seed: 42
+
+runtime:
+  n_workers: 9
+  torch_threads: 2

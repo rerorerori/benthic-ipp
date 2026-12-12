@@ -22,15 +22,20 @@ Spatial Gaussian Random Field (GRF) covariance definition:
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import rasterio
+from rasterio.windows import Window
 
 from benthic.common.seed import make_rng
 
 IGNORE_LABEL: int = -1
+DISK_LABEL_NODATA: int = 255
+FORBIDDEN_FEATURE_BANDS: frozenset[str] = frozenset({"label", "bs_source"})
 FFT_PAD_SIGMA_MULTIPLIER: float = 3.0
 CLASS_SIGNAL_RADIUS: float = 1.25
 SMOOTH_NOISE_WEIGHT: float = 0.5
@@ -122,16 +127,71 @@ class World:
     @classmethod
     def from_rasters(
         cls,
-        bathy_path: str | Path,
-        features_path: str | Path,
-        label_path: str | Path,
-        valid_path: str | Path | None = None,
-        n_classes: int | None = None,
+        block_dir: str | Path,
+        window: tuple[int, int, int, int] | None = None,
+        feature_bands: Sequence[str] | None = None,
+        n_classes: int = 3,
     ) -> World:
-        """Load a real-data World from aligned M1b/M2 rasters (implemented in M5)."""
-        raise NotImplementedError(
-            "World.from_rasters is a placeholder in M4 and will be implemented in M5 "
-            "once M1b aligned rasters and M2 features are connected."
+        """Load a real-data World from aligned M1b/M2a block rasters.
+
+        # docs/specs/05-experiments.md §2
+        """
+        if isinstance(window, (str, Path)):
+            raise NotImplementedError(
+                "Legacy multi-path World.from_rasters(bathy, features, label) is not "
+                "supported; pass block_dir and window=(row0, col0, h, w)."
+            )
+        bdir = Path(block_dir)
+        meta_path = bdir / "features_meta.json"
+        with meta_path.open("r", encoding="utf-8") as fh:
+            meta = json.load(fh)
+        available_bands: list[str] = [str(b) for b in meta["band_names"]]
+
+        if feature_bands is None:
+            selected_bands = list(available_bands)
+        else:
+            selected_bands = [str(b) for b in feature_bands]
+
+        if not selected_bands:
+            raise ValueError("feature_bands must be non-empty.")
+
+        for band in selected_bands:
+            if band in FORBIDDEN_FEATURE_BANDS:
+                raise ValueError(f"Forbidden leakage band requested as feature: {band!r}.")
+            if band not in available_bands:
+                raise ValueError(
+                    f"Unknown feature band {band!r}; available bands: {available_bands}."
+                )
+
+        band_indices = [available_bands.index(b) + 1 for b in selected_bands]
+        rio_win = None
+        if window is not None:
+            row0, col0, h, w = (int(v) for v in window)
+            if h < 1 or w < 1 or row0 < 0 or col0 < 0:
+                raise ValueError(f"Invalid window {window}; expected non-negative (r0, c0, h, w).")
+            rio_win = Window(col0, row0, w, h)
+
+        with rasterio.open(bdir / "features.tif") as ds_f:
+            cell_m = float(abs(ds_f.transform.a))
+            feat_chw = ds_f.read(band_indices, window=rio_win).astype(np.float64)
+        with rasterio.open(bdir / "feat_valid.tif") as ds_v:
+            feat_valid = ds_v.read(1, window=rio_win) == 1
+        with rasterio.open(bdir / "label.tif") as ds_l:
+            raw_labels = ds_l.read(1, window=rio_win)
+
+        features = np.moveaxis(feat_chw, 0, -1)  # (H, W, D)
+        labels = np.where(
+            raw_labels == DISK_LABEL_NODATA,
+            IGNORE_LABEL,
+            raw_labels.astype(np.int64),
+        )
+        valid = feat_valid & (labels != IGNORE_LABEL) & np.all(np.isfinite(features), axis=2)
+        return cls(
+            labels=labels,
+            features=features,
+            cell_m=cell_m,
+            valid=valid,
+            n_classes=int(n_classes),
         )
 
 
@@ -257,9 +317,7 @@ def make_synthetic_world(
     if props.shape != (K,):
         raise ValueError(f"class_props must have length K={K}, got shape {props.shape}.")
     if np.any(props <= 0.0) or not np.isclose(float(np.sum(props)), 1.0, atol=1e-6):
-        raise ValueError(
-            f"class_props must be strictly positive and sum to 1, got {class_props}."
-        )
+        raise ValueError(f"class_props must be strictly positive and sum to 1, got {class_props}.")
 
     rng = make_rng(seed)
 
