@@ -32,7 +32,7 @@ M0 ortam + metrikler ──► M1 veri ──► M2 öznitelikler ──► M3 o
 | M2 | Öznitelikler: el yapımı terrain (eğim, pürüzlülük, BPI, backscatter istatistikleri) + öz-denetimli CNN kodlayıcı; doğrusal sonda karşılaştırması. *Not: SSL kodlayıcı el yapımı öznitelikleri geçmedi (bölge içi tüm n'lerde Holm p<0.05); M5 öznitelikleri H/Hb. Ensemble bölge dışında mutlak derinliğe aşırı uyuyor (Hb, n=tümü, Bodega acc≈0.50) — M5'te ele alınacak.* | [02](specs/02-features.md) | M1b | Antigravity | Claude Code | DONE |
 | M3 | Olasılıksal sınıflandırıcı: seyrek değişimsel GP + derin topluluk (ensemble) temel çizgisi; kalibrasyon raporu | [03](specs/03-prob-classifier.md) | M0 (+M2 gerçek veri için) | Antigravity | Claude Code | DONE (sentetik) |
 | M4 | IPP benzetimi: AUV, yol bütçesi, kamera izi; stratejiler: şerit, rastgele, belirsizlik-açgözlü, yol maliyetli entropi (tez), epistemik belirsizlik | [04](specs/04-ipp-sim.md) | M0 (+M3 gerçek harita için) | Antigravity | Claude Code | DONE (sentetik) |
-| M5 | Deneyler: ≥10 tohum, bütçe–doğruluk/NLL eğrileri, Wilcoxon, iki test bölgesi | 05 (yazılacak) | M2, M3, M4 | Claude Code + Antigravity | Emre | TODO |
+| M5 | Deneyler: 10 pencere × 3 tohum (bölge başına), bütçe–doğruluk/NLL eğrileri, Wilcoxon, iki test bölgesi | [05](specs/05-experiments.md) | M2, M3, M4 | Claude Code + Antigravity | Emre | TODO |
 | M6 | README (İngilizce), 3–4 vitrin şekli, 4–6 sayfalık teknik not | — | M5 | Claude Code | Emre | TODO |
 
 ## Açık kararlar (Emre)
