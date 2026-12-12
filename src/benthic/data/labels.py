@@ -59,10 +59,31 @@ def verify_vat_dbf(vat_path: str | Path) -> list[dict[str, int]]:
     return rows
 
 
+def _resolve_block_override(
+    label_map: dict[str, Any],
+    block_name: str | None = None,
+    src_path: Path | None = None,
+) -> dict[str, Any]:
+    """Return optional ``block_overrides`` entry matching ``block_name`` or ``src_path``."""
+    overrides = label_map.get("block_overrides") or {}
+    if not isinstance(overrides, dict):
+        return {}
+    if block_name is not None:
+        entry = overrides.get(block_name)
+        return entry if isinstance(entry, dict) else {}
+    if src_path is not None:
+        parts = set(src_path.parts)
+        for key, entry in overrides.items():
+            if key in parts and isinstance(entry, dict):
+                return entry
+    return {}
+
+
 def decode_label_array(
     raw_values: np.ndarray,
     label_map: dict[str, Any],
     raw_nodata: float | int | None = None,
+    block_name: str | None = None,
 ) -> np.ndarray:
     """Decode raw SeafloorCharacter ``VALUE`` pixels into disk class IDs (uint8, nodata=255)."""
     disk_nodata = int(label_map.get("label_file", {}).get("nodata", DISK_NODATA))
@@ -70,6 +91,10 @@ def decode_label_array(
     substrate_to_class = {
         int(k): int(v) for k, v in label_map["substrate_to_class"].items()
     }
+    block_override = _resolve_block_override(label_map, block_name=block_name)
+    ignore_substrates = {int(c) for c in block_override.get("ignore_substrate", [])}
+    for ign in ignore_substrates:
+        substrate_to_class.pop(ign, None)
 
     arr = np.asarray(raw_values)
     out = np.full(arr.shape, disk_nodata, dtype=np.uint8)
@@ -118,6 +143,7 @@ def decode_label_raster(
     label_map_path: str | Path,
     vat_path: str | Path | None = None,
     out_tif_path: str | Path | None = None,
+    block_name: str | None = None,
 ) -> tuple[np.ndarray, dict[str, Any], list[dict[str, int]]]:
     """Verify VAT, decode a native-resolution (2 m) SeafloorCharacter GeoTIFF, and return array.
 
@@ -126,6 +152,7 @@ def decode_label_raster(
         label_map_path: Path to ``configs/label_map.yaml``.
         vat_path: Optional explicit path to ``.tif.vat.dbf``; defaults to ``<src>.vat.dbf``.
         out_tif_path: Optional path to write the decoded uint8 GeoTIFF.
+        block_name: Optional block name for ``block_overrides`` (inferred from path if omitted).
 
     Returns:
         Tuple of ``(decoded_uint8_array, updated_rasterio_profile, vat_rows)``.
@@ -140,12 +167,27 @@ def decode_label_raster(
     label_map = load_config(label_map_path)
     disk_nodata = int(label_map.get("label_file", {}).get("nodata", DISK_NODATA))
 
+    resolved_block = block_name
+    if resolved_block is None:
+        overrides = label_map.get("block_overrides") or {}
+        if isinstance(overrides, dict):
+            parts = set(src_path.parts)
+            for key in overrides:
+                if key in parts:
+                    resolved_block = str(key)
+                    break
+
     with rasterio.open(src_path) as src:
         raw = src.read(1)
         profile = src.profile.copy()
         raw_nodata = src.nodata
 
-    decoded = decode_label_array(raw, label_map=label_map, raw_nodata=raw_nodata)
+    decoded = decode_label_array(
+        raw,
+        label_map=label_map,
+        raw_nodata=raw_nodata,
+        block_name=resolved_block,
+    )
     profile.update(dtype="uint8", count=1, nodata=disk_nodata)
 
     if out_tif_path is not None:
