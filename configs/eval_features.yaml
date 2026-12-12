@@ -1,0 +1,42 @@
+# M2b Feature Representation Evaluation Configuration
+# Spec: docs/specs/02-features.md §M2b.7
+
+processed_dir: "data/processed"
+dev_block: "offshore_half_moon_bay"
+test_block: "offshore_bodega_head"
+output_dir: "results/m2b/eval"
+figures_dir: "results/figures"
+ssl_ckpt_depth_bs: "results/m2b/ssl_depth_bs/ckpt_best.pt"
+
+n_classes: 3
+ece_bins: 15
+block_m: 1000.0
+res_m: 5.0
+
+feature_sets: ["H", "Hb", "Z", "Zd", "H+Z", "Z+d", "Zd+d"]
+n_values: [50, 200, 1000, "all"]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+# §M2b.7.6 M2a reproduction check (uses old M2a C grid and seed=42)
+m2a_repro:
+  old_c_grid: [0.001, 0.01, 0.1, 1.0, 10.0, 100.0]
+  seed: 42
+
+logistic:
+  enabled: true
+  c_grid: [0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+  max_iter: 500
+
+ensemble:
+  enabled: true
+  # 3-value log-spaced MAP weight_decay grid centered on M3 default (0.5):
+  # weak (0.05), default (0.5), strong (5.0)
+  wd_grid: [0.05, 0.5, 5.0]
+  wd_select_per_seed: false
+  n_members: 5
+  hidden_dims: [64, 64]
+  epochs: 120
+  lr: 1.0e-2
+  train_batch_size: 128
+  batch_size: 8192
+  device: "cpu"
