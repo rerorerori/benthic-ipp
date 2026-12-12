@@ -7,13 +7,19 @@ Reference:
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.optimize import minimize
 
+from benthic.models.metrics import nll
+
 DEFAULT_T_MIN: float = 1e-3
 DEFAULT_T_MAX: float = 1e3
 DEFAULT_T_INIT: float = 1.0
+SAMPLE_CLIP_EPS: float = 1e-12
+GRID_TIE_ATOL: float = 1e-12
+DEFAULT_T_GRID: np.ndarray = np.power(2.0, np.linspace(-2.0, 2.0, 41))
 
 
 def apply_temperature(logits: np.ndarray, temperature: float) -> np.ndarray:
@@ -126,3 +132,87 @@ def fit_temperature(
         bounds=[(math.log(t_min), math.log(t_max))],
     )
     return float(math.exp(float(result.x[0])))
+
+
+def apply_temperature_to_samples(
+    samples: np.ndarray,
+    temperature: float,
+) -> np.ndarray:
+    """Apply model-agnostic temperature scaling to posterior probability samples.
+
+    Computes ``softmax(log(clip(p_s, 1e-12, 1)) / T)`` per sample ``s``.
+    When ``temperature == 1.0``, returns ``samples`` unchanged with zero floating-point
+    operations to preserve bit-exact identity (docs/specs/05b-calibration.md §2.1).
+
+    # docs/specs/05b-calibration.md, Sec. 2.1
+
+    Args:
+        samples: Posterior probability samples of shape ``(S, N, K)``.
+        temperature: Strictly positive scalar temperature ``T > 0``.
+
+    Returns:
+        Temperature-scaled samples of shape ``(S, N, K)``, dtype ``float64``.
+    """
+    if not (math.isfinite(temperature) and temperature > 0.0):
+        raise ValueError(f"Temperature must be finite and > 0, got {temperature}.")
+
+    arr = np.asarray(samples, dtype=np.float64)
+    if arr.ndim != 3 or arr.shape[0] < 1 or arr.shape[1] < 1 or arr.shape[2] < 2:
+        raise ValueError(
+            f"Expected 3D samples with shape (S >= 1, N >= 1, K >= 2), got {arr.shape}."
+        )
+    if float(temperature) == 1.0:
+        return arr
+
+    log_p = np.log(np.clip(arr, SAMPLE_CLIP_EPS, 1.0))
+    scaled = log_p / float(temperature)
+    shifted = scaled - np.max(scaled, axis=-1, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / np.sum(exps, axis=-1, keepdims=True)
+
+
+def search_temperature_grid(
+    samples: np.ndarray,
+    y_true: np.ndarray,
+    t_grid: Sequence[float] | np.ndarray = DEFAULT_T_GRID,
+) -> float:
+    """Select the grid temperature minimizing mean-probability NLL (ties -> closest to 1).
+
+    # docs/specs/05b-calibration.md, Sec. 4.1 & 4.2
+
+    Args:
+        samples: Posterior probability samples of shape ``(S, N, K)``.
+        y_true: Integer ground-truth labels of shape ``(N,)`` in ``[0, K)``.
+        t_grid: 1D sequence of strictly positive candidate temperatures.
+
+    Returns:
+        Grid temperature ``T`` minimizing ``nll(mean_s p_s(T), y_true)``.
+    """
+    arr = np.asarray(samples, dtype=np.float64)
+    if arr.ndim != 3 or arr.shape[0] < 1 or arr.shape[1] < 1 or arr.shape[2] < 2:
+        raise ValueError(
+            f"Expected 3D samples with shape (S >= 1, N >= 1, K >= 2), got {arr.shape}."
+        )
+    y_arr = np.asarray(y_true, dtype=np.int64)
+    if y_arr.ndim != 1 or y_arr.shape[0] != arr.shape[1]:
+        raise ValueError(
+            f"Expected 1D y_true of length {arr.shape[1]}, got shape {y_arr.shape}."
+        )
+
+    grid = np.asarray(t_grid, dtype=np.float64)
+    if grid.ndim != 1 or grid.size == 0 or np.any(~np.isfinite(grid)) or np.any(grid <= 0.0):
+        raise ValueError("t_grid must be a non-empty 1D sequence of finite positive floats.")
+
+    best_t = float(grid[0])
+    best_nll = float("inf")
+    for t_val in grid.tolist():
+        scaled = apply_temperature_to_samples(arr, t_val)
+        mean_p = np.mean(scaled, axis=0)
+        cur_nll = nll(mean_p, y_arr)
+        if cur_nll < best_nll - GRID_TIE_ATOL:
+            best_nll = cur_nll
+            best_t = float(t_val)
+        elif abs(cur_nll - best_nll) <= GRID_TIE_ATOL:
+            if abs(float(t_val) - 1.0) < abs(best_t - 1.0) - GRID_TIE_ATOL:
+                best_t = float(t_val)
+    return best_t

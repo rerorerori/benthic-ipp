@@ -27,6 +27,7 @@ from benthic.common.seed import make_rng
 from benthic.ipp.vehicle import GEOM_EPS, VehicleState, observed_cells_along_segment
 from benthic.ipp.world import World
 from benthic.models.base import ProbClassifier
+from benthic.models.calibration import apply_temperature_to_samples
 from benthic.models.metrics import mutual_information, predictive_entropy
 
 TIE_ATOL: float = 1e-12
@@ -51,51 +52,105 @@ class Belief:
     mutual_info: np.ndarray
 
 
-def build_belief_from_model(
+def sample_grid_from_model(
     model: ProbClassifier,
     world: World,
     n_samples: int,
     batch_size: int,
-) -> Belief:
-    """Compute a full-grid :class:`Belief` in batches to bound memory usage.
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Draw full-grid valid-cell posterior probability samples once in batches.
 
-    Only valid cells are evaluated through ``model.predict_proba_samples``.
-    Uses M0 :func:`predictive_entropy` and :func:`mutual_information`.
+    Preserves the exact batch loop order of :func:`build_belief_from_model` so
+    models that reseed per ``predict_proba_samples`` call yield bit-identical draws.
+
+    # docs/specs/05b-calibration.md, Sec. 2
+
+    Returns:
+        Tuple ``(samples_valid, valid_rows, valid_cols)`` with ``samples_valid``
+        of shape ``(n_samples, N_valid, K)`` and dtype ``float64``.
     """
     if n_samples < 1:
         raise ValueError(f"n_samples must be >= 1, got {n_samples}.")
     if batch_size < 1:
         raise ValueError(f"batch_size must be >= 1, got {batch_size}.")
 
-    h, w, k = world.height, world.width, world.n_classes
-    probs = np.full((h, w, k), 1.0 / k, dtype=np.float64)
-    entropy = np.zeros((h, w), dtype=np.float64)
-    mi = np.zeros((h, w), dtype=np.float64)
-
     valid_rows, valid_cols = np.nonzero(world.valid)
     n_valid = valid_rows.size
+    samples_all = np.empty((n_samples, n_valid, world.n_classes), dtype=np.float64)
     if n_valid == 0:
-        return Belief(probs=probs, entropy=entropy, mutual_info=mi)
+        return samples_all, valid_rows, valid_cols
 
     x_valid = world.features[valid_rows, valid_cols]
     for start in range(0, n_valid, batch_size):
         end = min(start + batch_size, n_valid)
         x_batch = x_valid[start:end]
-        samples = np.asarray(
+        samples_all[:, start:end, :] = np.asarray(
             model.predict_proba_samples(x_batch, n_samples=n_samples),
             dtype=np.float64,
         )
-        mean_p = np.mean(samples, axis=0)
-        ent_b = predictive_entropy(mean_p)
-        mi_b = mutual_information(samples)
 
-        r_slice = valid_rows[start:end]
-        c_slice = valid_cols[start:end]
-        probs[r_slice, c_slice] = mean_p
-        entropy[r_slice, c_slice] = ent_b
-        mi[r_slice, c_slice] = mi_b
+    return samples_all, valid_rows, valid_cols
 
+
+def build_belief_from_samples(
+    samples_valid: np.ndarray,
+    valid_rows: np.ndarray,
+    valid_cols: np.ndarray,
+    world: World,
+    *,
+    temperature: float = 1.0,
+) -> Belief:
+    """Construct a full-grid :class:`Belief` from valid-cell samples with optional temperature.
+
+    When ``temperature == 1.0``, samples are untouched (bit-exact identity with M4/M5).
+
+    # docs/specs/05b-calibration.md, Sec. 2 & 2.1
+    """
+    h, w, k = world.height, world.width, world.n_classes
+    probs = np.full((h, w, k), 1.0 / k, dtype=np.float64)
+    entropy = np.zeros((h, w), dtype=np.float64)
+    mi = np.zeros((h, w), dtype=np.float64)
+
+    if valid_rows.size == 0:
+        return Belief(probs=probs, entropy=entropy, mutual_info=mi)
+
+    scaled = apply_temperature_to_samples(samples_valid, temperature)
+    mean_p = np.mean(scaled, axis=0)
+    ent_v = predictive_entropy(mean_p)
+    mi_v = mutual_information(scaled)
+
+    probs[valid_rows, valid_cols] = mean_p
+    entropy[valid_rows, valid_cols] = ent_v
+    mi[valid_rows, valid_cols] = mi_v
     return Belief(probs=probs, entropy=entropy, mutual_info=mi)
+
+
+def build_belief_from_model(
+    model: ProbClassifier,
+    world: World,
+    n_samples: int,
+    batch_size: int,
+    *,
+    temperature: float = 1.0,
+) -> Belief:
+    """Compute a full-grid :class:`Belief` in batches to bound memory usage.
+
+    Only valid cells are evaluated through ``model.predict_proba_samples``.
+    Uses M0 :func:`predictive_entropy` and :func:`mutual_information`.
+    """
+    samples_valid, valid_rows, valid_cols = sample_grid_from_model(
+        model=model,
+        world=world,
+        n_samples=n_samples,
+        batch_size=batch_size,
+    )
+    return build_belief_from_samples(
+        samples_valid=samples_valid,
+        valid_rows=valid_rows,
+        valid_cols=valid_cols,
+        world=world,
+        temperature=temperature,
+    )
 
 
 def build_belief_from_probs(

@@ -1,0 +1,122 @@
+# M5b Calibration-Aware IPP Experiments Configuration
+# Spec: docs/specs/05b-calibration.md (pre-registered)
+# NOTE: processed_dir, m5_results_dir, and windows_csv point to main repo READ-ONLY.
+#       All M5b outputs are written under this worktree's output_dir / figures_dir.
+
+processed_dir: "C:/Users/reror/Desktop/benthic-ipp/data/processed"
+m5_results_dir: "C:/Users/reror/Desktop/benthic-ipp/results/m5"
+windows_csv: "C:/Users/reror/Desktop/benthic-ipp/results/m5/windows.csv"
+
+output_dir: "results/m5b"
+figures_dir: "results/figures"
+
+n_classes: 3
+ece_bins: 15
+rho_max_cells: 5000
+
+# M2a H (17 handcrafted bands; exact match with configs/m5.yaml)
+feature_bands:
+  - depth
+  - slope_deg
+  - aspect_sin
+  - aspect_cos
+  - curv_plan
+  - curv_profile
+  - vrm_r3
+  - vrm_r9
+  - bpi_r3
+  - bpi_r9
+  - bs
+  - bs_mean_r3
+  - bs_std_r3
+  - bs_median_r3
+  - bs_mean_r9
+  - bs_std_r9
+  - bs_median_r9
+
+budgets_m: [4000, 5500, 8000]
+seeds: [0, 1, 2]
+
+mission:
+  init_transect_m: 200.0
+  refit_every_m: 500.0
+  step_m: 25.0
+  n_candidates: 16
+  replan_m: 300.0
+  goal_block_m: 200.0
+  goal_len_m: 400.0
+  obs_radius_m: 2.5
+  obs_flip_prob: 0.0
+  lane_spacing_tol_m: 1.0
+  n_samples: 16
+  batch_size: 4096
+
+# Spec 05b §4.1–4.2 temperature search grid: 2^linspace(-2, 2, 41) = [0.25 .. 4.0]
+t_grid:
+  log2_min: -2.0
+  log2_max: 2.0
+  num: 41
+
+# Spec 05b §4.1 in-mission trajectory-block CV recalibration
+recal:
+  every_m: 1000.0
+  seg_m: 250.0
+  n_folds: 3
+  min_fold_obs: 20
+
+# Spec 05b §7 pilot settings (not executed until explicit approval)
+pilot:
+  budget_m: 8000.0
+  seeds: [0, 1, 2]
+  edl_wd_grid: [5.0, 20.0, 50.0]
+
+models:
+  n_classes: 3
+  gp:
+    n_inducing: 128
+    epochs: 150
+    lr: 5.0e-2
+    train_batch_size: 256
+    n_mc_samples: 64
+    num_likelihood_samples: 16
+    learn_inducing_locations: true
+    kmeans_n_init: 3
+    batch_size: 8192
+    device: "cpu"
+  ensemble:
+    n_members: 5
+    hidden_dims: [64, 64]
+    epochs: 120
+    lr: 1.0e-2
+    weight_decay: 5.0
+    train_batch_size: 128
+    batch_size: 8192
+    device: "cpu"
+  edl:
+    hidden_dims: [64, 64]
+    epochs: 120
+    lr: 1.0e-2
+    weight_decay: 5.0   # placeholder until M5b pilot selects from {5, 20, 50}
+    train_batch_size: 128
+    batch_size: 8192
+    device: "cpu"
+
+conditions:
+  - T05
+  - T2
+  - CV
+  - OR
+  - NZ10
+  - NZ20
+  - EDL
+  - ENS-T05
+  - ENS-T2
+
+stats:
+  n_bootstrap: 10000
+  seed: 42
+  equivalence_margin_nat: 0.01
+
+runtime:
+  n_workers: 4
+  torch_threads: 2
