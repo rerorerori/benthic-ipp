@@ -1,0 +1,45 @@
+# M5b audit snapshot 2026-12-13 16:10 (Family A and B complete)
+windows 20  family A cells with data 360/360  family B 360/360
+lawnmower invariance: 639 runs, max |dNLL vs M5| = 0  OK
+
+Family A (18 tests)
+contrast       strategy  budget_m  n  median_diff  mean_diff  ci95_lo  ci95_hi  n_neg  equivalent  median_half  median_bode  p_holm  significant
+  T05-T1    bald_greedy      4000 20       0.0927     0.1171  -0.0650   0.2906      8       False       0.2176      -0.0320  1.0000        False
+  T05-T1    bald_greedy      5500 20       0.1282     0.1063  -0.0779   0.2809      7       False       0.1537      -0.0500  1.0000        False
+  T05-T1    bald_greedy      8000 20       0.0580     0.0491  -0.0671   0.1580      6       False       0.0837       0.0060  1.0000        False
+  T05-T1 entropy_greedy      4000 20       0.0531     0.1423   0.0082   0.3132      8       False       0.0352       0.1164  1.0000        False
+  T05-T1 entropy_greedy      5500 20       0.0713     0.1014  -0.0044   0.2257      7       False       0.0713       0.0654  1.0000        False
+  T05-T1 entropy_greedy      8000 20       0.0258     0.0468  -0.0789   0.2068      6       False       0.0269       0.0206  1.0000        False
+  T05-T1  thesis_hybrid      4000 20       0.0017     0.0044  -0.0022   0.0117      9       False       0.0026       0.0003  1.0000        False
+  T05-T1  thesis_hybrid      5500 20       0.0016     0.0025  -0.0009   0.0060      6        True       0.0073      -0.0010  1.0000        False
+  T05-T1  thesis_hybrid      8000 20       0.0016     0.0025  -0.0007   0.0060      8        True       0.0041      -0.0010  1.0000        False
+   T2-T1    bald_greedy      4000 20      -0.0180    -0.0891  -0.1846  -0.0079     11       False       0.0001      -0.0746  1.0000        False
+   T2-T1    bald_greedy      5500 20      -0.0346    -0.1108  -0.2129  -0.0176     12       False       0.0415      -0.1266  1.0000        False
+   T2-T1    bald_greedy      8000 20      -0.0134    -0.0742  -0.1417  -0.0172     12       False      -0.0127      -0.0659  1.0000        False
+   T2-T1 entropy_greedy      4000 20      -0.0187     0.0039  -0.0998   0.1171     12       False      -0.0263       0.0101  1.0000        False
+   T2-T1 entropy_greedy      5500 20      -0.0111     0.0213  -0.0960   0.1488     12       False      -0.0369       0.0338  1.0000        False
+   T2-T1 entropy_greedy      8000 20      -0.0248    -0.0204  -0.1290   0.0929     12       False      -0.0309       0.0165  1.0000        False
+   T2-T1  thesis_hybrid      4000 20       0.0112     0.0129   0.0048   0.0216      4       False       0.0154       0.0065  0.0760        False
+   T2-T1  thesis_hybrid      5500 20       0.0069     0.0062   0.0021   0.0098      4        True       0.0115       0.0036  0.1086        False
+   T2-T1  thesis_hybrid      8000 20       0.0032     0.0015  -0.0014   0.0042      7        True       0.0047       0.0009  1.0000        False
+
+Family B (18 tests)
+contrast       strategy  budget_m  n  median_diff  mean_diff  ci95_lo  ci95_hi  n_neg  equivalent  median_half  median_bode  p_holm  significant
+ cal_map    bald_greedy      4000 20      -0.0109     0.0096  -0.0241   0.0444     11       False       0.0242      -0.0235   1.000        False
+ cal_map    bald_greedy      5500 20      -0.0108    -0.0181  -0.0573   0.0213     10       False       0.0333      -0.0218   1.000        False
+ cal_map    bald_greedy      8000 20      -0.0077    -0.0257  -0.0608   0.0076     11       False       0.0022      -0.0098   1.000        False
+ cal_map entropy_greedy      4000 20       0.0077     0.0207  -0.0112   0.0592      7       False       0.0081       0.0046   1.000        False
+ cal_map entropy_greedy      5500 20       0.0131     0.0560  -0.0094   0.1383      9       False      -0.0053       0.0241   1.000        False
+ cal_map entropy_greedy      8000 20       0.0162     0.0297   0.0010   0.0620      8       False       0.0010       0.0294   1.000        False
+ cal_map  thesis_hybrid      4000 20      -0.0003     0.0034  -0.0013   0.0086     11        True       0.0005      -0.0003   1.000        False
+ cal_map  thesis_hybrid      5500 20       0.0054     0.0041  -0.0008   0.0084      6        True       0.0071       0.0035   0.957        False
+ cal_map  thesis_hybrid      8000 20      -0.0000     0.0009  -0.0021   0.0038     10        True      -0.0011       0.0006   1.000        False
+steering    bald_greedy      4000 20      -0.0098     0.0100  -0.0247   0.0471     11       False       0.0208      -0.0238   1.000        False
+steering    bald_greedy      5500 20      -0.0108    -0.0161  -0.0555   0.0242     10       False       0.0320      -0.0221   1.000        False
+steering    bald_greedy      8000 20      -0.0082    -0.0254  -0.0602   0.0077     11       False       0.0006      -0.0091   1.000        False
+steering entropy_greedy      4000 20       0.0061     0.0241  -0.0100   0.0655      6       False       0.0078       0.0053   1.000        False
+steering entropy_greedy      5500 20       0.0209     0.0583  -0.0090   0.1418      9       False      -0.0044       0.0371   1.000        False
+steering entropy_greedy      8000 20       0.0165     0.0310   0.0023   0.0639      8       False       0.0028       0.0279   1.000        False
+steering  thesis_hybrid      4000 20       0.0000     0.0020  -0.0021   0.0066      9        True       0.0003      -0.0007   1.000        False
+steering  thesis_hybrid      5500 20       0.0013     0.0021  -0.0017   0.0058      8        True       0.0033       0.0000   1.000        False
+steering  thesis_hybrid      8000 20      -0.0004     0.0008  -0.0017   0.0033     10        True      -0.0012       0.0006   1.000        False

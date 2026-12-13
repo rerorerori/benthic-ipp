@@ -38,3 +38,45 @@ Seçenekler:
 
 1, 3, 4 mevcut M5 kayıtlarıyla Claude tarafından yapılabilir (4'ün video tarafı yalnızca bitmiş haritalarla).
 2, 5, 6, 7, 8 yeni koşu ister → Antigravity, M5b/M5c'den sonra.
+
+## İkinci okuma turu (2026-12-13 akşam): Rückin ×2, Zurbrügg, Zhou & Shi, Zacchini, Liang UT, Nguyen, Hoarau, DEAL
+Notlar: `robotic_al_ipp.md`, `marine_mapping_papers.md`, `uncertainty_sampling_al.md`.
+
+Uygulandı: Rückin cümleleri düzeltildi (ECE yalnızca çevrim dışı ablasyonda; "zayıf korelasyon" nitel); robotik aktif
+öğrenmede kapsama taramasının güçlü temel çizgi olduğu eklendi; Nguyen/Hoarau/DEAL tek cümle; K=2 sıralama iddiası
+düzeltildi (örnek ortalamalı entropide K=2'de de değişebilir, sayısal doğrulandı); 05b §1'e düzeltme notu. Makale 7 sayfa.
+
+Dosya sorunları: klasördeki "Stankiewicz" PDF'i aslında Berget vd. 2018 (IFAC); klasördeki Liang UT 2025 atıf yaptığımız
+IJRR 2025 makalesi değil. İkisi de yeniden indirilmeli.
+
+Yeni öneriler:
+| # | Deney | Kaynak | Efor | Neden |
+|---|---|---|---|---|
+| 10 | Mekanizma analizi: T başına yayılım ve entropi–BALD harita korelasyonu (mevcut M5b kayıtlarından) | Nguyen; türetim | S–M | Family A yönünü (keskinleştirme greedy'yi kötüleştiriyor) açıklayan hipotezi test eder |
+| 11 | Yüzdelik normalize belirsizlik (planlayıcıya harita içi sıra) | Zurbrügg | S | Sıcaklık etkisi ölçekten mi sıralamadan mı geliyor |
+| 12 | Ziyaret sayısına bölünmüş greedy | Rückin | S | Hakemin bekleyeceği basit miyopi düzeltmesi |
+| 13 | Margin-greedy (GP ve EDL) | DEAL | S | EDL literatürüyle uyum |
+| 14 | EDL: entropi/BALD'ı α'dan kesin hesapla; vacuity ve discord kaydet; kaybı "Sensoy" diye adlandır | DEAL, Hoarau | S | EDL kolunun literatüre dayanması |
+| 15 | Örtüşme oranı, km başına yön değişimi, kapsama-mesafe eğrileri | Zhou & Shi | S | Betimleyici; navigasyon maliyeti göstergesi |
+
+## Üçüncü tur (kitaplar + Stankiewicz + Liang IJRR), 2026-12-13
+Notlar: `stankiewicz_liang.md`, `acoustics_books.md`, `design_planning_books.md`, `ml_books.md`.
+
+Uygulandı: Liang cümlesi tam metne göre; backscatter'ın kalibre olmayan gri seviye olduğu ve blokların farklı sonarlarla
+tarandığı (Veri); greedy'nin neden kaybettiğine kuramsal dayanak (Eidsvik §5.9.1, Garnett §11.11, Cressie §5.6.1) ve
+Stankiewicz karşıtlığı (Tartışma); backscatter fiziği sınırlılığı (Jackson & Richardson; Lurton & Lamarche). ibv_v2'de
+λ² = π/8 (ders kitabı sabiti), τ² alt sınırı kaldırıldı, tam-W sınırlılığı not edildi (05c §11.8). Makale 7 sayfa.
+
+Yeni öneriler:
+| # | İş | Kaynak | Efor |
+|---|---|---|---|
+| 16 | USGS metadatasından sonar frekansı ve tarama yılları | Lurton & Lamarche | S |
+| 17 | Hata dökümü `bs_source` ve dikiş mesafesine göre | Lurton & Lamarche, Blondel | M |
+| 18 | Bodega'da yalnız batimetri öznitelikleriyle IPP | — | M |
+| 19 | 7 backscatter bandı arası korelasyon raporu | — | S |
+| 20 | `ibv_rollout`: 3 segment derinlik, 12 hedef × 4 etiket sonucu (M6) | Garnett §5, Kochenderfer §9 | M–L |
+| 21 | M5d: bitişik/tamponlu katmanlarla CV sızıntı tanısı; lawnmower için ön kayıt "IW farkın yarısından azını kapatır" | ML kitapları (çıkarım) | M |
+| 22 | Refit başına uzunluk ölçeği kaydı | GPML Bl. 5 | S |
+T_cv'nin düşük çıkmasına önerilen açıklamalar (çıkarım): 250 m katmanların iç içe geçmesiyle sızıntı; katman modellerinin
+tam modelden az güvenli olması; T'nin gizli örneklerde etkisinin √(T²+λ²σ²) ile hücre varyansına bağlı olması. Lawnmower'da da
+sapma olduğu için yanlılığın çoğu aktif seçimden gelmiyor olabilir.

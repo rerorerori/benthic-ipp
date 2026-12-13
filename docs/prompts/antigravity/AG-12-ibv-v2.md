@@ -9,7 +9,7 @@
 
 ## Yap
 1. `ibv.py`: `compute_ibv_utility_from_moments`'e dokunmadan yeni `compute_ibv_v2_utility_from_moments(p_ref, var_ref, var_cand, cov, p_cand)`
-   ekle (§11.1 formülü: sınıflar arası ağırlık, 1/(1+α²Var_l(j)) sönümleme, τ²_cl = clip(1/(p_cl(1−p_cl)), 4, 1e4),
+   ekle (§11.1 formülü: sınıflar arası ağırlık, 1/(1+λ²Var_l(j)) sönümleme, λ²=π/8, τ²_cl = min(1/(p_cl(1−p_cl)), 1e4),
    referans hücre başına Σ_k p_jk(1−p_jk) üst sınırı). Var_l(j) için `extract_svgp_var_and_cov`'u R üzerinde kullan.
    `compute_ibv_map`'e `version: Literal["v1","v2"] = "v1"` parametresi; varsayılan v1 ile çıktı bit düzeyinde aynı kalmalı.
 2. `strategies.py`: `make_strategy("ibv_v2", ...)` ve `make_strategy("bv_greedy", ...)`. `bv_greedy` hücre faydası Σ_k p_ck(1−p_ck),
