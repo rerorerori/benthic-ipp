@@ -295,3 +295,13 @@ Sources: https://pubs.usgs.gov/pubs-services/publication/?indexId=ofr20151140 ; 
 - CORRECTED (9): liang2025selfsupervised, casadoperez2026better (author order), jurgens2024epistemic, shen2024mirage, radoux2020reference (title), roberts2017cross, usgs_ds781, cochrane2008video, lundblad2006bpi.
 - NOT FOUND (1): bathymatch2026. No indexed TGRS publication; the repo gives the full title and first author Chang Zhao only.
 - Block reports: Half Moon Bay = OFR 2014-1214 (fully confirmed); Bodega Head = OFR 2015-1140 (the 39 p. pamphlet count still needs checking).
+
+## Added 2026-12-13 (Crossref / arXiv checked)
+| key | source | status |
+|---|---|---|
+| shields2026planning | Crossref 10.1109/JOE.2026.3701282, JOE 51(4):2600–2609 | metadata verified; full text NOT read |
+| ge2023adaptive | Crossref 10.1109/JOE.2023.3252641, JOE 48(3):626–639 | metadata verified (water-mass classification, not seabed) |
+| mercado2025adaptive | Crossref 10.1109/UT61067.2025.10947450 | metadata verified; abstract not available |
+| todd2026hierarchical | Crossref 10.1109/ICRA57385.2026.11697237 | metadata verified; abstract not available |
+| chen2026autonomous | arXiv 2603.10174 abstract page | verified as arXiv; ICRA 2026 acceptance not verified |
+| anyosa2023adaptive | Crossref: CSDA 179 (Mar 2023), online 2022 | year 2023 confirmed |
