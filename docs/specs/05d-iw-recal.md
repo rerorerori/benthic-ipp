@@ -29,6 +29,14 @@ sonuç M5b tamamlanınca yeniden hesaplanacak.
   7. **T_or**: kayıtlı `t_oracle` (yeniden hesaplanmaz; T5d.3'te bir alt kümede yeniden üretilir).
   8. Etkili örneklem büyüklüğü ESS = (Σw)²/Σw² kaydedilir.
 - Atlanma kuralı M5b ile aynı (< 20 gözlem ya da eksik sınıf → T değişmez, `skipped=1`).
+- **(Ek, 2026-12-13, sonuçlardan önce) Sızıntı ve aktarım tanıları** — Aile D'ye girmez, keşifsel:
+  9. **T_cv-blok**: aynı NLL ölçütü, ancak katmanlar iz boyunca **bitişik** üç parça (her biri gözlemlerin ~1/3'ü) ve her
+     tutulan parçanın iki ucundan 250 m tampon atılarak. T_cv − T_cv-blok farkı, 250 m iç içe katmanların sızıntısının ölçüsü.
+  10. **T_full-refit**: tutulan tahminler yerine, tam modelle (tüm gözlemler) ve tutulan hücrelerde yeniden tahmin; yalnızca
+     sapma yönünü görmek için (iyimser, raporda öyle işaretlenir). T_cv − T_full-refit farkı "katman modelleri daha az emin" etkisi.
+  11. **T_IW-var**: alan sınıflandırıcısına 18. girdi olarak hücrenin gizil varyans ortalaması (Σ_l Var_l) eklenir.
+     Gerekçe: sıcaklığın örnekler üzerindeki etkisi yaklaşık √(T²+λ²σ²)'ye bağlıdır (GPML Denk. 3.80), dolayısıyla yalnızca
+     özniteliklere göre ağırlıklama, iz yakını ile uzak hücreler arasındaki varyans farkını düzeltemez.
 
 Kapsam: 20 pencere × 3 tohum × {entropy_greedy, bald_greedy, thesis_hybrid} × b8000 ve lawnmower × {4000, 5500, 8000}.
 Lawnmower, iz–pencere farkının en küçük olduğu kontrol koşuludur.
@@ -36,7 +44,7 @@ Lawnmower, iz–pencere farkının en küçük olduğu kontrol koşuludur.
 ## 3. Çıktılar
 `results/m5d/recal_points.csv`, nokta başına bir satır:
 `block, window, strategy, budget_m, seed, dist_m, n_obs, skipped, t_cv, t_cv_logged, t_iw, t_iw_seg, t_or, ess, auc_domain,
-nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or`
+nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or, t_cv_block, t_full_refit, t_iw_var`
 (`nll_map_*`: o anki T=1 örneklerinden, pencerenin tüm geçerli hücrelerinde ilgili T ile NLL.)
 
 ## 4. Analiz (ön kayıtlı)
@@ -45,6 +53,11 @@ nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or`
   tam Wilcoxon (zsplit), Holm. Bootstrap %95 GA (10 000, tohum 42).
 - İkincil: `nll_map_iw − nll_map_cv` (aynı test, Holm'a girmez); `auc_domain` ve ESS dağılımı strateji başına.
 - Yorum kuralı: ESS medyanı < 30 olan stratejide T_IW sonucu "güvenilmez" olarak raporlanır.
+- **Ön kayıtlı yönlü beklentiler (2026-12-13, M5d çalıştırılmadan önce):**
+  - H-D1: Lawnmower'da T_IW, CV'nin |log2| sapmasının **yarısından azını** kapatır (sapmanın çoğu aktif seçimden gelmiyor).
+  - H-D2: |log2 T_cv-blok − log2 T_or| < |log2 T_cv − log2 T_or| en az 3/4 stratejide (sızıntı sapmaya katkıda bulunur).
+  - H-D3: T_IW-var, T_IW'den T_or'a daha yakındır en az 2/3 uyarlanabilir stratejide.
+  Bunlar keşifseldir, Holm'a girmez; doğrulanıp doğrulanmadıkları olduğu gibi raporlanır.
 
 ## 5. Testler
 - **T5d.1**: yeniden oynatılan gözlem maskesi `observed_mask` ile bit düzeyinde aynı (5 koşu).
