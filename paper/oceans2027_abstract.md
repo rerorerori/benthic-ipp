@@ -1,0 +1,30 @@
+# OCEANS 2027 Aberdeen — abstract draft
+
+> Draft written 2026-12-14. Word limit and format still to be checked against the call for papers
+> (research note `venues.md`). Text in [brackets] is filled in after M5b/M5c.
+> ~380 words in the main version; a 150-word short version is below.
+
+**Title:** Does Calibration Matter for Informative Path Planning? A Controlled Study of In-Mission Benthic Substrate Mapping
+
+**Authors:** Emre Aydemir, [co-authors / affiliation]
+
+**Topic area:** Autonomous underwater vehicles; Ocean observing and mapping; Machine learning for ocean science
+
+## Abstract
+
+Autonomous underwater vehicles (AUVs) are increasingly asked to decide during a mission where to collect imagery, using the uncertainty of a habitat map built from acoustic data. Such informative path planning (IPP) can only be as good as the uncertainty it is given, yet prior comparisons change the uncertainty method together with the model, which confounds calibration with model class. We study calibration as a controlled variable on real data.
+
+Using multibeam bathymetry and backscatter from the USGS California State Waters Mapping Program, we simulate camera-equipped AUV missions in 1 km × 1 km windows in which a three-class substrate model (sparse variational Gaussian process; deep-ensemble and evidential variants) is learned from scratch from the cells observed along the track and refit every 500 m. We compare greedy entropy and BALD planners, a path-cost entropy planner and a map-wide variance-reduction planner inspired by integrated Bernoulli variance against a budget-matched lawnmower, using pre-registered paired tests over 20 windows in two regions (840 missions in the first experiment).
+
+Greedy entropy and BALD planners were worse than budget-matched coverage in every region and budget (median increase in map negative log-likelihood 0.09–0.27 nats; significant in 9 of 12 tests): they stayed near boundaries they had already found and covered only about 30% of the window extent after 4 km, against 100% for the lawnmower. A path-cost entropy planner that moves to distant uncertain blocks beat the lawnmower at 4 and 5.5 km in all ten windows of one region (median −0.03 nats) and matched it at 8 km. Holding the model fixed, we then make its planning uncertainty over- or under-confident by temperature scaling and recalibrate it in mission from the vehicle's own observations, separating the effect of calibration on which data are collected from its effect on the reported map. [M5b result in one sentence.] [M5c result in one sentence.]
+
+Finally, the reference map used for scoring was derived from the same acoustic inputs and agreed with independent towed-video observations at only 55–75% (three classes, exact cell; 79–89% within 10 m), and an in-mission model could agree with video as well as the reference did. We therefore report map-based and video-based scores separately and argue that adaptive benthic surveys need both calibrated uncertainty and independent validation. Code and pre-registration documents are openly available.
+
+## Short version (~150 words)
+
+AUVs that choose where to image during a mission rely on the uncertainty of a habitat map built from acoustic data. We isolate the role of that uncertainty's calibration. On USGS multibeam bathymetry and backscatter, simulated AUV missions learn a three-class substrate model from scratch along the track. Across 840 pre-registered missions, greedy entropy and BALD planners lost to a budget-matched lawnmower because they stayed near already-found boundaries, while a path-cost entropy planner beat it at low budgets. Temperature-controlled over- and under-confidence and in-mission recalibration then separate how calibration affects data collection from how it affects the reported map [result]. The acoustic reference map agreed with independent video at only 55–75%, so we report both map- and video-based scores.
+
+## Notes for the author
+- Numbers above are from the independently re-computed M5 statistics (paper Table I) and the reference-map analysis (paper Table II).
+- "All ten windows of one region" = Half Moon Bay; Bodega Head pointed the same way (7/10) but was not significant — keep this honest wording.
+- Do not claim the in-mission model is "more accurate than the reference": the video sample is small (69–102 points) and the result reverses in Bodega Head.
