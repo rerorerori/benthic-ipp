@@ -20,6 +20,7 @@ Sorular:
 - **S3 (ikincil):** Tek geçişli EDL sınıflandırıcı (Sensoy ve ark. 2018) ve etiket gürültüsü bu tabloyu nasıl değiştirir?
 
 Kuramsal not (yöntem bölümü için; T5b.4 ile sınanır): 2 sınıfta sıcaklık, entropi/en-az-güven/marj sıralamasını değiştiremez.
+**Düzeltme (2026-12-13, sonuçlardan bağımsız):** bu yalnızca **tek bir logit vektörü** için doğrudur. Planlayıcının kullandığı, örnekler üzerinden ortalanmış olasılığın entropisinde K=2'de de sıralama değişebilir (gizli fark N(1, 0.1²) ve N(1.6, 1.5²): T=1'de 0.583 > 0.552, T=0.5'te 0.369 < 0.470 nat; Claude sayısal olarak doğruladı). T5b.4'ün 2 sınıflı kısmı tek örnekle yazıldığı için geçiyor; ön kayıtlı test değişmez, makale metni düzeltildi.
 3 sınıfta değiştirebilir (örnek: logit a=(2,2,−3), b=(1.2,0,0); entropiye göre T=0.5'te a, T=1'de b önde). BALD ve yol boyunca
 entropi **toplayan** planlayıcılar (thesis_hybrid) ise sıralama değişmese bile belirsizliğin mutlak ölçeğine duyarlıdır. Yani
 etkinin büyüklüğü ampirik bir sorudur.

@@ -124,12 +124,12 @@ doğrusallaştırmada 1/(p(1−p)) ≥ 4. Claude'un sayısal kontrolü (ikili du
 
 ### 11.1 `ibv_v2`
     u₁(c) = Σ_{j∈R} min( Σ_l w_jl · Cov_l(c,j)² / (Var_l(c) + τ²_cl) ,  Σ_k p_jk(1−p_jk) )
-    w_jl  = p_jl² · [ (1 − p_jl)² + Σ_{k≠l} p_jk² ] / ( 1 + α² · Var_l(j) ),   α² = 0.3364  (α = 0.58, probit≈lojistik)
-    τ²_cl = clip( 1 / ( p_cl (1 − p_cl) ), 4, 1e4 )
+    w_jl  = p_jl² · [ (1 − p_jl)² + Σ_{k≠l} p_jk² ] / ( 1 + λ² · Var_l(j) ),   λ² = π/8 ≈ 0.3927  (Bishop 2006 s.219; GPML s.45; Murphy 2023 Denk. 15.150)
+    τ²_cl = min( 1 / ( p_cl (1 − p_cl) ), 1e4 )        (1/(p(1−p)) ≥ 4 her zaman; alt sınır gereksiz)
 - p: §2 ile aynı ortalama olasılıklar (T_plan = 1). Var_l(j): referans hücrelerin değişimsel sonsal gizli varyansı
   (`extract_svgp_var_and_cov` R üzerinde çağrılarak; ek maliyet M hücre).
-- Türetim: J_kl = ∂p_k/∂f_l = p_k(δ_kl − p_l) ⇒ Σ_k J_kl² = p_l²[(1−p_l)² + Σ_{k≠l} p_k²]. Sönümleme: probit altında E[Φ(αf)]'nin
-  μ'ye göre eğimi αφ(m)/√(1+α²σ²). Üst sınır: tek bir gözlem, j'deki Bernoulli varyansından fazlasını azaltamaz.
+- Türetim: J_kl = ∂p_k/∂f_l = p_k(δ_kl − p_l) ⇒ Σ_k J_kl² = p_l²[(1−p_l)² + Σ_{k≠l} p_k²]. Sönümleme: moderated tahmin σ(κμ), κ = (1+λ²σ²)^(−1/2),
+  eğimi κ·p̄(1−p̄) ⇒ kare duyarlılık κ² taşır (Gibbs genelleştirilmiş probit; sınıf başına κ_l). Üst sınır: tek bir gözlem, j'deki Bernoulli varyansından fazlasını azaltamaz.
 - τ² ızgarası yok; pilot yalnızca süre ölçer.
 - Diğer her şey (`_UtilityGreedyBase`, aday üretimi, `segment_utility`, R, tohum) §2 ile aynı.
 
@@ -164,3 +164,10 @@ Yorum kuralı: `ibv_v2` ile `ibv_greedy` arasında fark yoksa "birinci dereceden
 ### 11.7 Kapsam dışı (sonraki adım)
 Segment düzeyinde ortak koşullama (Anyosa Denk. 14; segment içi çift saymayı giderir), çok sınıflı MC "altın standart" kıyası,
 coğrafi çekirdek terimi. Bunlar M6 adayıdır.
+
+### 11.8 Not (2026-12-13, kitap okuması sonrası, sonuçlardan önce)
+- λ² = π/8 ders kitabı sabiti; ilk taslaktaki 0.3364 (=0.58², Anyosa'nın lojistik→probit uydurması) değiştirildi. Etki küçük (Var=1'de ~%4).
+  T5c.7 kahini Anyosa'nın kendi α = 0.58'ini kullanmaya devam eder; tolerans [0.7, 1.25] değişmez.
+- Bilinen kalan yaklaşım: softmax etiket eğriliği W = diag(p) − ppᵀ (rank K−1) yerine yalnızca köşegen p(1−p) kullanılıyor; sınıfları
+  bağımsız sözde gözlem sayar, p düzgüne yakınken bilgiyi fazla sayar. Tam W sürümü (S_j = C W (I+ΣW)⁻¹ C) M6 adayı; makalede sınırlılık.
+- Örtük/örnek bazlı alternatif: J̄ = örnekler üzerinden ortalama p_s(δ − p_s) (α gerektirmez). M6 adayı.
