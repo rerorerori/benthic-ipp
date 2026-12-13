@@ -130,7 +130,7 @@ def main() -> None:
     a = ap.parse_args()
 
     wins = eval_windows(a.m5)
-    rows_a, rows_b, lm_check = [], [], []
+    rows_a, rows_b, rows_or, lm_check = [], [], [], []
     for blk, w in wins:
         for b in BUDGETS:
             for st in STRATEGIES:
@@ -150,6 +150,13 @@ def main() -> None:
                 rows_b.append(
                     ("steering", st, b, blk, w, seed_mean(cv_paths, b, "nll_recon", a.partial) - t1)
                 )
+                or_paths = [m5b_path(a.m5b, "OR", blk, w, st, b, s) for s in SEEDS]
+                v_or = seed_mean(or_paths, b, "nll_recon", a.partial)
+                rows_or.append(("OR-T1 steering", st, b, blk, w, v_or - t1))
+                rows_or.append(("OR-CV steering", st, b, blk, w,
+                                v_or - seed_mean(cv_paths, b, "nll_recon", a.partial)))
+                rows_or.append(("OR map(T_or)-T1", st, b, blk, w,
+                                seed_mean(or_paths, b, "nll_plan", a.partial) - t1))
             for cond in ["T05", "T2", "CV", "OR"]:
                 for s in SEEDS:
                     p = m5b_path(a.m5b, cond, blk, w, "lawnmower", b, s)
@@ -159,6 +166,7 @@ def main() -> None:
 
     cols = ["contrast", "strategy", "budget_m", "block", "window", "diff"]
     da, db = pd.DataFrame(rows_a, columns=cols), pd.DataFrame(rows_b, columns=cols)
+    dor = pd.DataFrame(rows_or, columns=cols)
     keys = ["contrast", "strategy", "budget_m"]
     print(
         f"windows {len(wins)}  family A cells with data {da['diff'].notna().sum()}/{len(da)}"
@@ -172,7 +180,7 @@ def main() -> None:
 
     pd.set_option("display.width", 220)
     results = {}
-    for name, d in [("A", da), ("B", db)]:
+    for name, d in [("A", da), ("B", db), ("OR (secondary, exploratory; Holm over all OR tests)", dor)]:
         if d["diff"].notna().sum() == 0:
             print(f"Family {name}: no data yet")
             continue
