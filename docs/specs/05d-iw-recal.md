@@ -1,0 +1,65 @@
+# M5d — Önem ağırlıklı görev içi yeniden kalibrasyon (T_IW), çevrim dışı yeniden oynatma
+
+Durum: TASLAK (2026-12-13, Claude). M5b bitmeden başlatılmaz; M5c'den sonra ya da onunla CPU paylaşmadan koşulur.
+
+## 1. Soru
+M5b'deki T_cv, planlayıcının seçtiği (rastgele olmayan) hücrelerden hesaplanıyor. Bu hücreler pencerenin tamamını temsil
+etmediği için T_cv yanlı olabilir. **Soru:** iz ile pencere arasındaki öznitelik dağılımı farkını önem ağırlıklarıyla
+düzeltmek (IWCV; Sugiyama vd. 2007, TransCal; Wang vd. 2020) T_or'a daha yakın bir sıcaklık verir mi?
+
+Ön veri (2026-12-13, M5b CV koşusundan 231 koşu, kısmi, yalnızca motivasyon için): 1000 m sonrası satırlarda
+medyan log2(T_cv/T_or) = −0.1 ile −0.2 (greedy ve lawnmower), 0.0 (thesis_hybrid). T_cv > T_or oranı %30–46.
+Yani beklenenin tersine T_cv hafif **düşük** çıkıyor. Bu satırlar atlanan (recal_skipped) noktaları da içeriyor;
+sonuç M5b tamamlanınca yeniden hesaplanacak.
+
+## 2. Tasarım: yeniden oynatma (yeni görev yok)
+- Girdi: M5b `CV` koşusunun `trajectory.npz` dosyaları (`waypoints`, `observed_mask`, `observed_labels`) ve `config.yaml`.
+- Her koşu için: waypoint'ler simülatörün algılama modeliyle yeniden yürütülür, her hücrenin **ilk gözlenme mesafesi**
+  elde edilir. Bu, `observed_mask` ile birebir aynı olmalıdır (T5d.1).
+- Her yeniden kalibrasyon noktasında (1000, 2000, …, B):
+  1. O ana kadar gözlenen hücreler ve etiketleri alınır.
+  2. M5b §4.1'deki 250 m bölüt / K=3 katman bölmesi ve katman başına yeniden eğitim **aynen** uygulanır
+     (aynı hiperparametre ve tohum). Tutulan tahminler (S örnek) saklanır.
+  3. **T_cv**: ağırlıksız ortalama-olasılık NLL'i, `t_grid` üzerinde. Kayıtlı `t_cv` ile karşılaştırılır (T5d.2).
+  4. **Alan sınıflandırıcısı**: 17 öznitelik (standartlaştırılmış), etiket 1 = gözlenen hücre, 0 = penceredeki tüm geçerli
+     hücreler. L2 lojistik regresyon (C=1.0). Gözlenen hücre x için yoğunluk oranı
+     w(x) = [p(pencere|x) / p(iz|x)] × (n_iz / n_pencere). `auc_domain` (5 katlı) kaydedilir. Ağırlıklar ortalaması 1 olacak şekilde normalleştirilir ve 99. yüzdelikte kırpılır.
+  5. **T_IW**: tutulan tahminlerde w-ağırlıklı ortalama-olasılık NLL'ini en aza indiren `t_grid` değeri.
+  6. **T_IW-seg** (otokorelasyon için): ağırlıklar 250 m bölüt içinde ortalanır (bölüt başına tek ağırlık).
+  7. **T_or**: kayıtlı `t_oracle` (yeniden hesaplanmaz; T5d.3'te bir alt kümede yeniden üretilir).
+  8. Etkili örneklem büyüklüğü ESS = (Σw)²/Σw² kaydedilir.
+- Atlanma kuralı M5b ile aynı (< 20 gözlem ya da eksik sınıf → T değişmez, `skipped=1`).
+
+Kapsam: 20 pencere × 3 tohum × {entropy_greedy, bald_greedy, thesis_hybrid} × b8000 ve lawnmower × {4000, 5500, 8000}.
+Lawnmower, iz–pencere farkının en küçük olduğu kontrol koşuludur.
+
+## 3. Çıktılar
+`results/m5d/recal_points.csv`, nokta başına bir satır:
+`block, window, strategy, budget_m, seed, dist_m, n_obs, skipped, t_cv, t_cv_logged, t_iw, t_iw_seg, t_or, ess, auc_domain,
+nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or`
+(`nll_map_*`: o anki T=1 örneklerinden, pencerenin tüm geçerli hücrelerinde ilgili T ile NLL.)
+
+## 4. Analiz (ön kayıtlı)
+- Birincil ölçüt: pencere başına (tohum ve noktalar üzerinden ortalama) |log2 T_x − log2 T_or|.
+- **Aile D (6 test):** her uyarlanabilir strateji için IW−CV ve IWseg−CV farkı, birincil ölçütte. Eşleştirilmiş, n=20 pencere,
+  tam Wilcoxon (zsplit), Holm. Bootstrap %95 GA (10 000, tohum 42).
+- İkincil: `nll_map_iw − nll_map_cv` (aynı test, Holm'a girmez); `auc_domain` ve ESS dağılımı strateji başına.
+- Yorum kuralı: ESS medyanı < 30 olan stratejide T_IW sonucu "güvenilmez" olarak raporlanır.
+
+## 5. Testler
+- **T5d.1**: yeniden oynatılan gözlem maskesi `observed_mask` ile bit düzeyinde aynı (5 koşu).
+- **T5d.2**: yeniden hesaplanan T_cv kayıtlı `t_cv` ile aynı (atlanmayan noktalar, 5 koşu). Farklıysa DUR.
+- **T5d.3**: T_or 2 koşuda yeniden üretilir, kayıtlı değerle aynı.
+- **T5d.4**: sentetik kaydırma: gözlenen hücreler tek bir öznitelik eşiğinin üstünden seçilir, gerçek T*=2. T_IW, T_cv'den
+  T*'a daha yakın.
+- **T5d.5**: w ≡ 1 iken T_IW = T_cv.
+
+## 6. Bütçe ve süre
+Katman başına yeniden eğitim M5b CV ile aynı maliyette; yaklaşık 300 koşu × 8 nokta × 3 katman. EST 3–4 saat (4 süreç).
+Planlayıcı yeniden çalışmaz.
+
+## 7. Bilinen sınırlar
+- T_IW yalnızca öznitelik kayması (kovaryat kayması) varsayımını düzeltir; etiket koşullu kaymayı düzeltmez.
+- Planlayıcı deterministik olduğundan seçim olasılığı q bilinmez; LURE/Active Testing tipi tarafsız düzeltme uygulanamaz.
+- Yeniden oynatmada T_IW planlamaya geri beslenmez; yörünge T_cv ile üretilmiştir. Bu bir **tahmin** karşılaştırmasıdır,
+  bir planlama karşılaştırması değildir.
