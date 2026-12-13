@@ -112,3 +112,55 @@ Bölge bazında sonuçlar betimleyici verilir. `thesis_hybrid` ile karşılaşt�
 - Ensemble veya EDL ile IBV.
 - Laplace yaklaşımlı uzamsal lojistik modelin birebir yeniden üretimi.
 - IBV'nin sıcaklık koşullarıyla (M5b) birleştirilmesi.
+
+## 11. SAPMA-1 (2026-12-13, M5c sonuçlarından **önce**): düzeltilmiş fayda `ibv_v2` ve `bv_greedy`
+Gerekçe: Anyosa vd. 2023 ve Ge vd. 2023 tam metin okundu (`MultiAgentConsensus/research_notes/Literatur PDF okuma/ibv_papers.md`).
+§2'deki u(c) üç noktada kaba: (i) softmax'in sınıflar arası terimleri yok, K=3'te sıralamayı değiştirir; (ii) referans hücrenin
+kendi gizli varyansıyla sönümleme yok, veriden uzak hücreleri ~2,3× fazla ağırlıklandırır; (iii) τ² sabit, oysa ikili lojistik
+doğrusallaştırmada 1/(p(1−p)) ≥ 4. Claude'un sayısal kontrolü (ikili durum): kapalı form = Gauss–Hermite integrali (5 durumda
+5 basamak); probit tutarlı birinci dereceden ifade ≤ %5 hata. Aşağıdaki u₁ ağırlığı (lojistik p(1−p) ile) kesin değerin 0,87–1,17 katı
+(p ≈ 0,04 kuyruğunda 0,62), §2'deki u₀ ise 1,02–2,74 katı; fark yüksek gizli varyansta büyüyor.
+**§2'deki `ibv_greedy` değişmeden koşulur** (ön kayıt korunur). İki strateji eklenir:
+
+### 11.1 `ibv_v2`
+    u₁(c) = Σ_{j∈R} min( Σ_l w_jl · Cov_l(c,j)² / (Var_l(c) + τ²_cl) ,  Σ_k p_jk(1−p_jk) )
+    w_jl  = p_jl² · [ (1 − p_jl)² + Σ_{k≠l} p_jk² ] / ( 1 + α² · Var_l(j) ),   α² = 0.3364  (α = 0.58, probit≈lojistik)
+    τ²_cl = clip( 1 / ( p_cl (1 − p_cl) ), 4, 1e4 )
+- p: §2 ile aynı ortalama olasılıklar (T_plan = 1). Var_l(j): referans hücrelerin değişimsel sonsal gizli varyansı
+  (`extract_svgp_var_and_cov` R üzerinde çağrılarak; ek maliyet M hücre).
+- Türetim: J_kl = ∂p_k/∂f_l = p_k(δ_kl − p_l) ⇒ Σ_k J_kl² = p_l²[(1−p_l)² + Σ_{k≠l} p_k²]. Sönümleme: probit altında E[Φ(αf)]'nin
+  μ'ye göre eğimi αφ(m)/√(1+α²σ²). Üst sınır: tek bir gözlem, j'deki Bernoulli varyansından fazlasını azaltamaz.
+- τ² ızgarası yok; pilot yalnızca süre ölçer.
+- Diğer her şey (`_UtilityGreedyBase`, aday üretimi, `segment_utility`, R, tohum) §2 ile aynı.
+
+### 11.2 `bv_greedy` (ablasyon)
+Hücre faydası Σ_k p_ck(1 − p_ck) (anlık Bernoulli varyansı; Anyosa'nın "Prediction Var" karşılığı), entropy_greedy ile aynı döngü.
+Amaç: IBV kazancının harita geneli entegrasyondan mı, entropiden Bernoulli varyansına geçişten mi geldiğini ayırmak.
+
+### 11.3 Ek metrikler (tüm M5c koşularında, curve.csv'ye)
+- `ibv_realised` = Σ_j (1 − Σ_k p_jk²) / N_valid (tüm geçerli hücreler; ibv stratejilerinin hedeflediği büyüklüğün azalıyor mu kontrolü).
+- `mcp` = Σ_j (1 − p_{j,y_true}) / N_valid (entegre yanlış sınıflama olasılığı; Anyosa'nın MCP'si).
+
+### 11.4 Koşu sayısı
+`ibv_v2` 60 + `bv_greedy` 60 koşu (20 pencere × 3 tohum, B = 8000; ara bütçeler eğriden) + `ibv_v2` süre pilotu 6 koşu.
+Toplam M5c: 60 (ibv_greedy) + 120 + pilotlar.
+
+### 11.5 Analiz (keşifsel aile C', 6 test, Holm ayrı)
+§7 ile aynı yöntem. `nll`: `ibv_v2` − {ibv_greedy, lawnmower} × B ∈ {4000, 5500, 8000}. `bv_greedy` betimleyici (test yok).
+Yorum kuralı: `ibv_v2` ile `ibv_greedy` arasında fark yoksa "birinci dereceden düzeltmeler planlamayı değiştirmiyor" denir;
+`ibv_v2` daha iyiyse §2'deki formülün kabalığı sınırlılık olarak raporlanır ve makalede birincil IBV sonucu olarak `ibv_v2` **gösterilmez**
+(ön kayıtlı olan `ibv_greedy`'dir); ikisi yan yana verilir.
+
+### 11.6 Testler
+- **T5c.7** (ikili kahin): `Δ_exact = Φ(m)Φ(−m) − Φ₂(m, −m; ρ)`, m = αμ/√(1+α²σ²), ρ = −α²ξ²/(1+α²σ²).
+  (a) Gauss–Hermite (80 nokta) ile 1e-4 içinde aynı; (b) 0 ≤ Δ_exact ≤ p(1−p); (c) K = 2'de u₁'in referans hücre başına terimi
+  (K=2'de sınıflar arası terim sabit 2 çarpanı verir; testte 2·Δ_exact ile kıyaslanır) 0.1 ≤ p ≤ 0.9 ve ξ²/σ² ≤ 0.1 iken
+  oran [0.7, 1.25] içinde (ölçülen: p=0.5 → 1.17, p=0.1 → 0.75), ve σ² ≥ 2 durumlarında u₀'dan kesin değere daha yakın;
+  (d) sentetik 1-B ikili GP'de ~200 adayda Spearman(u₁, Σ_j Δ_exact) ≥ 0.9.
+- **T5c.8**: K = 3 elle hesap: p = (⅓,⅓,⅓) ve p = (0.5, 0.5, 0) için w_jl formülü; üst sınır kırpması çalışıyor.
+- **T5c.9**: `ibv_greedy` çıktısı bu değişiklikten sonra bit düzeyinde aynı (T5c.4 ile aynı yöntem, 2 koşu).
+- **T5c.10**: `bv_greedy` faydası elle hesapla aynı; T=1'de entropy_greedy'den farklı ama aynı aday kümesini kullanıyor.
+
+### 11.7 Kapsam dışı (sonraki adım)
+Segment düzeyinde ortak koşullama (Anyosa Denk. 14; segment içi çift saymayı giderir), çok sınıflı MC "altın standart" kıyası,
+coğrafi çekirdek terimi. Bunlar M6 adayıdır.
