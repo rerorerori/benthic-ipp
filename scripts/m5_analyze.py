@@ -149,7 +149,9 @@ def main() -> None:
         cfg, windows_df, runs_dir, models=models, max_dist_m=float(min(budgets))
     )
     bbox_df.to_csv(out_dir / "bbox_coverage_4000.csv", index=False)
-    print(f"Saved 4000 m bbox coverage ({len(bbox_df)} rows) to {out_dir / 'bbox_coverage_4000.csv'}")
+    print(
+        f"Saved 4000 m bbox coverage ({len(bbox_df)} rows) to {out_dir / 'bbox_coverage_4000.csv'}"
+    )
 
     if not args.skip_video:
         vid_df = evaluate_video_control(cfg, windows_df, runs_dir, models=models)
