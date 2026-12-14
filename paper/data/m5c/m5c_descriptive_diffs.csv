@@ -1,0 +1,13 @@
+a,ref,budget,median,n_neg
+bv_greedy,lawnmower,4000,0.2267568335010285,0
+bv_greedy,lawnmower,5500,0.1953137802277441,1
+bv_greedy,lawnmower,8000,0.14054467216648936,0
+bv_greedy,ibv_greedy,4000,-0.029159715744826842,14
+bv_greedy,ibv_greedy,5500,0.01597879605805652,8
+bv_greedy,ibv_greedy,8000,0.024210629332669764,7
+thesis_hybrid,lawnmower,4000,-0.01878500814680341,17
+thesis_hybrid,lawnmower,5500,-0.021593785631884438,17
+thesis_hybrid,lawnmower,8000,0.006150903620274234,6
+thesis_hybrid,ibv_greedy,4000,-0.5753495723318749,20
+thesis_hybrid,ibv_greedy,5500,-0.2552718374951768,20
+thesis_hybrid,ibv_greedy,8000,-0.09504766552096677,20

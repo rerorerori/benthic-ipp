@@ -171,3 +171,12 @@ coğrafi çekirdek terimi. Bunlar M6 adayıdır.
 - Bilinen kalan yaklaşım: softmax etiket eğriliği W = diag(p) − ppᵀ (rank K−1) yerine yalnızca köşegen p(1−p) kullanılıyor; sınıfları
   bağımsız sözde gözlem sayar, p düzgüne yakınken bilgiyi fazla sayar. Tam W sürümü (S_j = C W (I+ΣW)⁻¹ C) M6 adayı; makalede sınırlılık.
 - Örtük/örnek bazlı alternatif: J̄ = örnekler üzerinden ortalama p_s(δ − p_s) (α gerektirmez). M6 adayı.
+
+### 11.9 SAPMA-2 (2026-12-14, M5c koşusundan önce, AG-13 incelemesi sonrası): T5c.7 (c) toleransı
+- Ölçüm: [0.7, 1.25] bandı p = 0.1/0.9, σ² = 4'te tutmadı (oran 0.68). AG-13 bağımsız analizi: ξ² → 0'da oran
+  R_p(p) · R_σ(σ²), R_p = (p(1−p)/(α φ(Φ⁻¹(p))))², R_σ = (1+α²σ²)/(1+λ²σ²). Sapmanın nedeni §11.8'de u₁'in λ² = π/8'e geçmesi,
+  kahinin α = 0.58'de kalması (R_σ(4) = 0.912); formül hatası değil. Analitik en küçük değer ≈ 0.71, sonlu ξ²'de ≈ 0.68.
+- Değişiklik: T5c.7 (c) bandı tüm σ² ≤ 4 ızgarasında [0.65, 1.25]. "u₀'dan kesin değere daha yakın" koşulu σ² ≥ 4 ya da
+  (σ² ≥ 2 ve 0.3 ≤ p ≤ 0.7) için iddia edilir; p ∈ {0.1, 0.9}, σ² = 2'de u₀ daha yakın (0.72'ye karşı 1.29). Makalede belirtilir.
+- Ek (AG-13): T5c.9 gerçek veri sürümü eklendi (hmb_p00, hmb_p01; tohum 0; B = 1500 m; 3183b67 ile bit düzeyinde aynı, geçti).
+  T5c.10 aynı aday kümesi ve farklı seçim davranışsal olarak sınanıyor. `ibv_v2`'de p_c [0, 1]'e kırpılıyor (savunma; çıktı değişmez).
