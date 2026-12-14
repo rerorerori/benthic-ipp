@@ -1,7 +1,8 @@
-# M8 — Görev içi öğrenmede öğrenilmiş temsiller (TASLAK, 2026-12-14)
+# M8 — Görev içi öğrenmede öğrenilmiş temsiller (ön kayıt, KESİN 2026-12-14)
 
-Durum: TASLAK. M6 ve M7 sonuçları görülmeden yazıldı. Kesinleştirmede değişiklikler ayrı bir bölümde listelenecek. M7 ile aynı anda
-kodlanabilir, ancak koşular sırayla yapılır (CPU paylaşılmaz).
+Durum: KESİN (2026-12-14). Taslak `e8c8524`. Kesinleştirme M6 sonuçlarından sonra, M7 sonuçlarından önce yapıldı. M6, bu
+deneyin hiçbir tanımını etkilemedi; taslağa yalnızca §8 eklendi. M7 ile aynı anda kodlanabilir, koşular M7'den sonra yapılır
+(CPU paylaşılmaz).
 
 ## 1. Soru ve gerekçe
 Bugüne kadarki bütün IPP deneyleri el yapımı 17 öznitelikle (set H) yapıldı. Bu, kalibrasyonun etkisini temsil öğrenmenin etkisinden
@@ -75,3 +76,6 @@ bootstrap GA'sı, eşdeğerlik bandı ±0.01.
   veri için eğitildiğinden doğrudan uygulanamaz; ileriki iş olarak bırakıldı.
 - 49 boyutlu ARD GP aşırı uyum yapabilir. İndükleyici nokta sayısı sabit tutulduğu için bu bir karışıklık kaynağıdır ve raporda
   belirtilir.
+
+## 8. Taslaktan sonra yapılan değişiklikler
+1. Yalnızca durum ve koşu sırası güncellendi. Öznitelik setleri, stratejiler, aileler ve yönlü beklentiler aynen korundu.
