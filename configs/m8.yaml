@@ -1,0 +1,87 @@
+# M8 Learned Representations in In-Mission IPP Configuration
+# Spec: docs/specs/08-learned-features.md (pre-registered 2026-12-14)
+# NOTE: processed_dir, m5_results_dir, and windows_csv point to main repo READ-ONLY.
+#       All M8 outputs are written under output_dir / figures_dir.
+
+processed_dir: "C:/Users/reror/Desktop/benthic-ipp/data/processed"
+m5_results_dir: "C:/Users/reror/Desktop/benthic-ipp/results/m5"
+windows_csv: "C:/Users/reror/Desktop/benthic-ipp/results/m5/windows.csv"
+hmb_tiles_csv: "C:/Users/reror/Desktop/benthic-ipp/data/processed/offshore_half_moon_bay/tiles_offshore_half_moon_bay.csv"
+
+output_dir: "results/m8"
+figures_dir: "results/figures"
+
+n_classes: 3
+ece_bins: 15
+ssl_filename: "ssl_depth_bs.tif"
+
+# M2a H (17 handcrafted bands; exact match with configs/m5.yaml)
+feature_bands:
+  - depth
+  - slope_deg
+  - aspect_sin
+  - aspect_cos
+  - curv_plan
+  - curv_profile
+  - vrm_r3
+  - vrm_r9
+  - bpi_r3
+  - bpi_r9
+  - bs
+  - bs_mean_r3
+  - bs_std_r3
+  - bs_median_r3
+  - bs_mean_r9
+  - bs_std_r9
+  - bs_median_r9
+
+feature_sets: ["Z", "HZ"]
+h_intersect_windows: ["hmb_e00", "hmb_e01", "hmb_e07", "bodega_e05", "bodega_e09"]
+budgets_m: [4000, 5500, 8000]
+seeds: [0, 1, 2]
+strategies: ["lawnmower", "thesis_hybrid", "entropy_greedy"]
+
+mission:
+  init_transect_m: 200.0
+  refit_every_m: 500.0
+  step_m: 25.0
+  n_candidates: 16
+  replan_m: 300.0
+  goal_block_m: 200.0
+  goal_len_m: 400.0
+  obs_radius_m: 2.5
+  obs_flip_prob: 0.0
+  lane_spacing_tol_m: 1.0
+  n_samples: 16
+  batch_size: 4096
+
+# Spec 08 §4: Pilot (hmb_p00, hmb_p01, seed 0, Z & HZ, lawnmower B=8000 + thesis_hybrid -> 8 runs)
+pilot:
+  budget_m: 8000.0
+  seeds: [0]
+  strategies: ["lawnmower", "thesis_hybrid"]
+  max_full_est_hours: 10.0
+
+# Exact GP hyperparameters from M5 (docs/specs/08-learned-features.md §3)
+models:
+  n_classes: 3
+  gp:
+    n_inducing: 128
+    epochs: 150
+    lr: 5.0e-2
+    train_batch_size: 256
+    n_mc_samples: 64
+    num_likelihood_samples: 16
+    learn_inducing_locations: true
+    kmeans_n_init: 3
+    batch_size: 8192
+    device: "cpu"
+
+stats:
+  n_bootstrap: 10000
+  seed: 42
+  equivalence_margin_nat: 0.01
+
+runtime:
+  n_workers: 9
+  torch_threads: 2
