@@ -692,17 +692,33 @@ class ThesisHybridStrategy:
                 scored.append((score, (gx, gy), (bi, bj)))
         return scored
 
+    def _cell_utility(
+        self,
+        state: VehicleState,
+        world: World,
+        belief: Belief,
+    ) -> np.ndarray:
+        """Per-cell utility map ``u(c)`` of shape ``(H, W)`` (default: ``belief.entropy``).
+
+        Subclasses (e.g. M7 ``FCoverHybridStrategy``) override this hook to replace
+        the per-cell utility while keeping block scoring, distance discounting, local
+        waypoint selection, and RNG stream bit-identical to ``ThesisHybridStrategy``.
+        """
+        del state, world
+        return belief.entropy
+
     def select_global_goal(
         self,
         state: VehicleState,
         world: World,
         belief: Belief,
     ) -> tuple[float, float]:
-        """Select global goal block center maximizing distance-discounted mean entropy.
+        """Select global goal block center maximizing distance-discounted mean utility.
 
         Blocks whose centers have already been reached are skipped until all valid
         blocks have been visited, preventing oscillation around a reached block center.
         """
+        utility_map = self._cell_utility(state, world, belief)
 
         def _best_from(skip_visited: bool) -> list[tuple[tuple[float, float], tuple[int, int]]]:
             scored = self._score_all_blocks(
@@ -711,7 +727,7 @@ class ThesisHybridStrategy:
                 state.observed_mask,
                 self._visited_blocks,
                 world,
-                belief.entropy,
+                utility_map,
                 skip_visited=skip_visited,
             )
             best_score = -1.0
@@ -767,6 +783,7 @@ class ThesisHybridStrategy:
 
         assert self._current_goal is not None
         goal_x, goal_y = self._current_goal
+        utility_map = self._cell_utility(state, world, belief)
 
         candidates = generate_candidates(state, world, self.step_m, self.n_candidates)
         d_curr = float(np.hypot(goal_x - state.x, goal_y - state.y))
@@ -781,7 +798,7 @@ class ThesisHybridStrategy:
                 cand,
                 world,
                 state.observed_mask,
-                belief.entropy,
+                utility_map,
                 self.obs_radius_m,
             )
 
@@ -825,6 +842,13 @@ def make_strategy(
     rollout_gamma: float = 1.0,
     rollout_n_label_samples: int = 0,
     rollout_eta_max: float = 0.5,
+    fcover_k_clusters: int = 32,
+    fcover_m_scale: float = 10.0,
+    fcover_kmeans_seed: int = 0,
+    fcover_kmeans_n_init: int = 4,
+    cover_rho: float = 0.5,
+    budget_m: float = 8000.0,
+    lane_spacing_tol_m: float = 1.0,
 ) -> Strategy:
     """Factory returning a configured :class:`Strategy` by canonical name."""
     if name == "lawnmower":
@@ -906,4 +930,40 @@ def make_strategy(
         )
         strat.name = name
         return strat
+    if name in ("fcover_hybrid", "fcover_ent_hybrid"):
+        from benthic.ipp.fcover import FCoverEntHybridStrategy, FCoverHybridStrategy
+
+        cls = FCoverHybridStrategy if name == "fcover_hybrid" else FCoverEntHybridStrategy
+        return cls(
+            step_m=step_m,
+            n_candidates=n_candidates,
+            obs_radius_m=obs_radius_m,
+            replan_m=replan_m,
+            goal_block_m=goal_block_m,
+            goal_len_m=goal_len_m,
+            seed=seed,
+            progress_weight=progress_weight,
+            entropy_weight=entropy_weight,
+            k_clusters=fcover_k_clusters,
+            m_scale=fcover_m_scale,
+            kmeans_seed=fcover_kmeans_seed,
+            kmeans_n_init=fcover_kmeans_n_init,
+        )
+    if name == "cover_then_adapt":
+        from benthic.ipp.fcover import CoverThenAdaptStrategy
+
+        return CoverThenAdaptStrategy(
+            step_m=step_m,
+            n_candidates=n_candidates,
+            obs_radius_m=obs_radius_m,
+            replan_m=replan_m,
+            goal_block_m=goal_block_m,
+            goal_len_m=goal_len_m,
+            seed=seed,
+            budget_m=budget_m,
+            rho=cover_rho,
+            lane_spacing_tol_m=lane_spacing_tol_m,
+            progress_weight=progress_weight,
+            entropy_weight=entropy_weight,
+        )
     raise ValueError(f"Unknown IPP strategy {name!r}; expected one of {STRATEGY_NAMES}.")
