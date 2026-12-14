@@ -8,7 +8,7 @@ Recomputes Family A and Family B directly from the raw ``curve.csv`` files of M5
 - Family B: CV - T1 with (a) nll_cal(CV) vs nll(T1) and (b) nll_recon(CV) vs nll(T1);
   3 x 3 x 2 = 18 tests, Holm.
 Regions pooled (n = 20 windows), seed means first, exact two-sided Wilcoxon
-(zero_method="zsplit"), median difference, window bootstrap 95% CI of the mean
+(zero_method="zsplit"), median difference, window bootstrap 95% CI of the median (spec 05b Sec. 8; effect size = median)
 (10 000 resamples, seed 42), practical equivalence band +-0.01 nat.
 
 Also checks the stop rule: the lawnmower's nll_recon must not change across
@@ -74,7 +74,7 @@ def seed_mean(paths: list[Path], dist: float, col: str, partial: bool) -> float:
 def bootstrap_ci(x: np.ndarray, n_boot: int = 10_000, seed: int = 42) -> tuple[float, float]:
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(x), size=(n_boot, len(x)))
-    means = x[idx].mean(axis=1)
+    means = np.median(x[idx], axis=1)
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
