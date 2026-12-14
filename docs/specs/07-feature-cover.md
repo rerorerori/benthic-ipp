@@ -108,3 +108,14 @@ Etki büyüklüğü farkların medyanı; medyanın bootstrap %95 GA'sı (10 000,
 2. Yayılım metrikleri için M6'nın `src/benthic/analysis/spread.py` kodu aynen kullanılacak (taslakta "M6 spread.py" olarak geçiyordu).
 3. Bu bilgi M6'dan sonra öğrenildi ve önceden kayıtlı bir beklenti değildir: thesis_hybrid zaten geniş yayıldığı için
    `fcover_hybrid`'in thesis_hybrid'e göre kazanç alanı dar olabilir. Bu bir güç sınırlaması olarak raporda belirtilir.
+4. **SAPMA-1 (2026-12-14, kod yazılmadan ve koşu yapılmadan önce):** `cover_then_adapt` için 0.5·B kuralı B = 4000 ve 5500'de
+   uygulanamıyor. 1 km pencerede tam 2 şeritli lawnmower en az ~3080 m, medyan ~3400 m istiyor (200 m başlangıç transekti hariç);
+   ρB − 200 ise 1800 m ve 2550 m. Taslakta bu kontrol edilmemişti.
+   Karar: `cover_then_adapt` yalnızca B = 8000'de koşulur (60 koşu; toplam 300 yerine 180). Geçiş, başlangıç transekti dahil
+   toplam mesafe 4000 m olduğunda yapılır. Aile F' 9 yerine 5 test olur:
+   - `fcover_ent_hybrid − fcover_hybrid` × 3 bütçe
+   - `cover_then_adapt − {lawnmower, thesis_hybrid}`, yalnızca B = 8000
+
+   Aynı koşuların 4000 ve 5500 m'deki eğri değerleri yalnızca betimleyici olarak verilir; o mesafelerde rota henüz lawnmower
+   aşamasındadır. Kesik lawnmower (Seçenek 1) reddedildi: B = 4000'de pencerenin bir kenarında tek şerit kalıyor. Bu bir kaplama
+   değil, dolayısıyla ablasyonun sorusunu cevaplamaz.
