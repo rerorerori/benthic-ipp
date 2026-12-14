@@ -73,3 +73,23 @@ Etki büyüklüğü farkların medyanı; medyanın bootstrap %95 GA'sı (10 000,
 - Konum düzeltmesi yoktur; bu, sabit κ için en kötü durumdur.
 - Araç, yolu tahmin çerçevesinde izler; gerçek yolun pencere dışına taşması gözlem kaybı olarak sayılır, yeniden planlanmaz.
 - Değerlendirme referans haritaya göredir; referans–video yanlılığı (Bölüm "Reference-map bias") burada da geçerlidir.
+
+## 8. Kesinleştirmeden sonra yapılan değişiklikler
+1. **SAPMA-1 (2026-12-14, pilottan sonra, tam koşudan önce):** Pilotta (κ = 0.005, B = 8000, tohum 0) lawnmower koşularında
+   gözlem kaybı %24–25 çıktı ve §4 kapısını aştı. Kaybın neredeyse tamamı `n_lost_true` idi. Nedeni, lawnmower'ın en dış şeridini
+   pencere kenarından 2.5 m içeride çekmesi: |e| ≈ 40 m dışa yöneldiğinde bu şeridin gerçek konumu 1 km pencerenin dışına düşüyor.
+   thesis_hybrid'de kayıp %0.3–0.7 idi. Bu kayıp fiziksel değil: pencere yalnızca analiz sınırıdır, gerçekte kameranın altında
+   deniz tabanı vardır. Olduğu gibi bırakılsa N′ (planlayıcı farkının değişimi) karşılaştırmasına yapay bir kenar etkisi girerdi.
+   - **Karar (§3'ün "gerçek hücre pencere dışında → etiket yok" kuralı değişir):** gerçek hücrenin etiketi, pencere dışında olsa
+     bile tam bloğun referans etiket rasterinden okunur. Gözlem kaybı yalnızca gerçek hücre blok dışında ya da etiketsiz/geçersizse
+     sayılır.
+   - Tahmini çerçeve, planlayıcı, maske, model girdisi (`features[r̂, ĉ]`, pencere içi) ve değerlendirme hücreleri değişmez.
+     Tahmini hücre pencere dışındaysa gözlem yine yazılmaz.
+   - |e| ≤ κ·s ≤ 40 m olduğundan pencere çevresinde en fazla 8 hücrelik bir şerit gerekir.
+   - "Yanlış hücreye düşme" oranı da gerçek hücre sınıfını aynı blok rasterinden alır.
+   - κ = 0'da davranış değişmez; T9.1 yeniden koşulur ve bit-özdeş kalmalıdır. Pencere dışındaki gerçek hücre için blok rasterinden
+     okumayı doğrulayan bir birim testi eklenir.
+   - Pilot aynı 4 koşuyla yeniden yapılır; §4 kapıları (koşu başına kayıp ≤ %20, süre ≤ 8 sa) yeniden kontrol edilir.
+   - §7'deki "gerçek yolun pencere dışına taşması gözlem kaybı olarak sayılır" maddesi bu nedenle geçersizdir; yerine "blok dışına
+     taşma" geçer.
+   - Benim hatam: §3 bu kenar durumunu öngörmeden yazılmıştı.
