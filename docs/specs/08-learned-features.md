@@ -79,3 +79,11 @@ bootstrap GA'sı, eşdeğerlik bandı ±0.01.
 
 ## 8. Taslaktan sonra yapılan değişiklikler
 1. Yalnızca durum ve koşu sırası güncellendi. Öznitelik setleri, stratejiler, aileler ve yönlü beklentiler aynen korundu.
+2. **SAPMA-1 (2026-12-14, koşudan önce):** Z rasterinin kenar NaN'leri yüzünden 20 değerlendirme penceresinin 5'inde
+   (hmb_e00, hmb_e01, hmb_e07, bodega_e05, bodega_e09) H ∩ Z kesişimi, H geçerli kümesinden %3.0–4.8 küçük. M5 hücre bazında tahmin
+   kaydetmediği için H NLL'i kesişim üzerinde yeniden hesaplanamıyor.
+   Karar: bu 5 pencerede H koşuları kesişim maskesiyle, M8 runner'ında yeniden koşulur (75 koşu). Diğer 15 pencerede fark sıfır;
+   oralarda M5 H koşuları kullanılır.
+   Gerekçe: bu yolla H ve Z/HZ aynı dünyada (aynı geçerli hücreler, aynı planlayıcı girdisi) karşılaştırılır. Yalnızca metriği
+   yeniden hesaplamak yetmezdi, çünkü H yörüngesi kenar hücrelerini görmeye devam ederdi.
+   Betimleyici duyarlılık: bu 5 pencerede M5 H ile yeniden koşulan H arasındaki fark ayrıca raporlanır.
