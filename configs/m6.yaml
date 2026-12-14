@@ -3,10 +3,10 @@
 # NOTE: processed_dir, m5_results_dir, m5c_results_dir, and windows_csv point to
 #       existing worktrees READ-ONLY. All M6 outputs are written under output_dir / figures_dir.
 
-processed_dir: "C:/Users/reror/Desktop/benthic-ipp/data/processed"
-m5_results_dir: "C:/Users/reror/Desktop/benthic-ipp/results/m5"
-m5c_results_dir: "C:/Users/reror/Desktop/benthic-ipp-m5c/results/m5c"
-windows_csv: "C:/Users/reror/Desktop/benthic-ipp/results/m5/windows.csv"
+processed_dir: "C:/Users/reror/Desktop/benthic/benthic-ipp/data/processed"
+m5_results_dir: "C:/Users/reror/Desktop/benthic/benthic-ipp/results/m5"
+m5c_results_dir: "C:/Users/reror/Desktop/benthic/benthic-ipp-m5c/results/m5c"
+windows_csv: "C:/Users/reror/Desktop/benthic/benthic-ipp/results/m5/windows.csv"
 
 output_dir: "results/m6"
 figures_dir: "results/figures"

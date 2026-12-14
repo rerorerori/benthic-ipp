@@ -3,9 +3,9 @@
 # NOTE: processed_dir, m5_results_dir, and windows_csv point to main repo READ-ONLY.
 #       All M9 outputs are written under output_dir / figures_dir.
 
-processed_dir: "C:/Users/reror/Desktop/benthic-ipp/data/processed"
-m5_results_dir: "C:/Users/reror/Desktop/benthic-ipp/results/m5"
-windows_csv: "C:/Users/reror/Desktop/benthic-ipp/results/m5/windows.csv"
+processed_dir: "C:/Users/reror/Desktop/benthic/benthic-ipp/data/processed"
+m5_results_dir: "C:/Users/reror/Desktop/benthic/benthic-ipp/results/m5"
+windows_csv: "C:/Users/reror/Desktop/benthic/benthic-ipp/results/m5/windows.csv"
 
 output_dir: "results/m9"
 figures_dir: "results/figures"
