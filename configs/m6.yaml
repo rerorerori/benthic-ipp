@@ -1,0 +1,96 @@
+# M6 Non-Myopic Rollout Planner Configuration
+# Spec: docs/specs/06-rollout.md (pre-registered, finalized 2026-12-14)
+# NOTE: processed_dir, m5_results_dir, m5c_results_dir, and windows_csv point to
+#       existing worktrees READ-ONLY. All M6 outputs are written under output_dir / figures_dir.
+
+processed_dir: "C:/Users/reror/Desktop/benthic-ipp/data/processed"
+m5_results_dir: "C:/Users/reror/Desktop/benthic-ipp/results/m5"
+m5c_results_dir: "C:/Users/reror/Desktop/benthic-ipp-m5c/results/m5c"
+windows_csv: "C:/Users/reror/Desktop/benthic-ipp/results/m5/windows.csv"
+
+output_dir: "results/m6"
+figures_dir: "results/figures"
+
+n_classes: 3
+ece_bins: 15
+
+# M2a H (17 handcrafted bands; exact match with configs/m5.yaml)
+feature_bands:
+  - depth
+  - slope_deg
+  - aspect_sin
+  - aspect_cos
+  - curv_plan
+  - curv_profile
+  - vrm_r3
+  - vrm_r9
+  - bpi_r3
+  - bpi_r9
+  - bs
+  - bs_mean_r3
+  - bs_std_r3
+  - bs_median_r3
+  - bs_mean_r9
+  - bs_std_r9
+  - bs_median_r9
+
+budgets_m: [4000, 5500, 8000]
+seeds: [0, 1, 2]
+
+mission:
+  init_transect_m: 200.0
+  refit_every_m: 500.0
+  step_m: 25.0
+  n_candidates: 16
+  replan_m: 300.0
+  goal_block_m: 200.0
+  goal_len_m: 400.0
+  obs_radius_m: 2.5
+  obs_flip_prob: 0.0
+  lane_spacing_tol_m: 1.0
+  n_samples: 16
+  batch_size: 4096
+
+# Spec 06 §2, §3, §5: Rollout hyperparameters
+rollout:
+  n_goal_candidates: 12
+  depth: 3
+  gamma: 1.0
+  n_label_samples_lab: 4
+  eta_max: 0.5
+  cheap_update_chunk_size: 4096
+  strategies:
+    - rollout_hybrid
+    - rollout_hybrid_d1
+    - rollout_hybrid_lab
+
+# Spec 06 §4: Pilot (hmb_p00, hmb_p01, seed 0, 3 strategies, B=8000 -> 6 runs)
+pilot:
+  budget_m: 8000.0
+  seeds: [0]
+  max_lab_replan_s: 10.0
+  max_full_est_hours: 8.0
+
+# Exact GP hyperparameters from M5 (docs/specs/06-rollout.md §5)
+models:
+  n_classes: 3
+  gp:
+    n_inducing: 128
+    epochs: 150
+    lr: 5.0e-2
+    train_batch_size: 256
+    n_mc_samples: 64
+    num_likelihood_samples: 16
+    learn_inducing_locations: true
+    kmeans_n_init: 3
+    batch_size: 8192
+    device: "cpu"
+
+stats:
+  n_bootstrap: 10000
+  seed: 42
+  equivalence_margin_nat: 0.01
+
+runtime:
+  n_workers: 9
+  torch_threads: 2

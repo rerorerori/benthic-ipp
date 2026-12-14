@@ -647,6 +647,51 @@ class ThesisHybridStrategy:
         """Current global goal ``(x, y)`` in meters (``None`` before first replan)."""
         return self._current_goal
 
+    def _score_all_blocks(
+        self,
+        pos_x: float,
+        pos_y: float,
+        observed_mask: np.ndarray,
+        visited_blocks: set[tuple[int, int]],
+        world: World,
+        entropy: np.ndarray,
+        *,
+        skip_visited: bool,
+    ) -> list[tuple[float, tuple[float, float], tuple[int, int]]]:
+        """Score all candidate goal blocks without RNG or state mutation.
+
+        Returns ``(score, (gx, gy), (bi, bj))`` tuples in canonical ``(bi, bj)``
+        iteration order. Used both by :meth:`select_global_goal` (bit-identical to M4/M5)
+        and by rollout base-policy simulation (Spec 06, Sec. 2.2).
+        """
+        block_px = max(1, int(round(self.goal_block_m / world.cell_m)))
+        xs, ys = world.cell_center_axes()
+        scored: list[tuple[float, tuple[float, float], tuple[int, int]]] = []
+        for bi, r0 in enumerate(range(0, world.height, block_px)):
+            r1 = min(world.height, r0 + block_px)
+            for bj, c0 in enumerate(range(0, world.width, block_px)):
+                if skip_visited and (bi, bj) in visited_blocks:
+                    continue
+                c1 = min(world.width, c0 + block_px)
+                block_valid = world.valid[r0:r1, c0:c1]
+                n_valid = int(np.sum(block_valid))
+                if n_valid == 0:
+                    continue
+
+                block_unobs = block_valid & (~observed_mask[r0:r1, c0:c1])
+                if np.any(block_unobs):
+                    mean_ent = float(np.sum(entropy[r0:r1, c0:c1][block_unobs])) / n_valid
+                else:
+                    mean_ent = 0.0
+
+                rel_r, rel_c = np.nonzero(block_valid)
+                gx = float(np.mean(xs[c0 + rel_c]))
+                gy = float(np.mean(ys[r0 + rel_r]))
+                dist = float(np.hypot(gx - pos_x, gy - pos_y))
+                score = mean_ent * float(np.exp(-dist / self.goal_len_m))
+                scored.append((score, (gx, gy), (bi, bj)))
+        return scored
+
     def select_global_goal(
         self,
         state: VehicleState,
@@ -658,48 +703,31 @@ class ThesisHybridStrategy:
         Blocks whose centers have already been reached are skipped until all valid
         blocks have been visited, preventing oscillation around a reached block center.
         """
-        block_px = max(1, int(round(self.goal_block_m / world.cell_m)))
-        xs, ys = world.cell_center_axes()
 
-        def _score_blocks(skip_visited: bool) -> list[tuple[tuple[float, float], tuple[int, int]]]:
+        def _best_from(skip_visited: bool) -> list[tuple[tuple[float, float], tuple[int, int]]]:
+            scored = self._score_all_blocks(
+                state.x,
+                state.y,
+                state.observed_mask,
+                self._visited_blocks,
+                world,
+                belief.entropy,
+                skip_visited=skip_visited,
+            )
             best_score = -1.0
             best: list[tuple[tuple[float, float], tuple[int, int]]] = []
-            for bi, r0 in enumerate(range(0, world.height, block_px)):
-                r1 = min(world.height, r0 + block_px)
-                for bj, c0 in enumerate(range(0, world.width, block_px)):
-                    if skip_visited and (bi, bj) in self._visited_blocks:
-                        continue
-                    c1 = min(world.width, c0 + block_px)
-                    block_valid = world.valid[r0:r1, c0:c1]
-                    n_valid = int(np.sum(block_valid))
-                    if n_valid == 0:
-                        continue
-
-                    block_unobs = block_valid & (~state.observed_mask[r0:r1, c0:c1])
-                    if np.any(block_unobs):
-                        mean_ent = (
-                            float(np.sum(belief.entropy[r0:r1, c0:c1][block_unobs])) / n_valid
-                        )
-                    else:
-                        mean_ent = 0.0
-
-                    rel_r, rel_c = np.nonzero(block_valid)
-                    gx = float(np.mean(xs[c0 + rel_c]))
-                    gy = float(np.mean(ys[r0 + rel_r]))
-                    dist = float(np.hypot(gx - state.x, gy - state.y))
-                    score = mean_ent * float(np.exp(-dist / self.goal_len_m))
-
-                    if score > best_score + TIE_ATOL:
-                        best_score = score
-                        best = [((gx, gy), (bi, bj))]
-                    elif abs(score - best_score) <= TIE_ATOL:
-                        best.append(((gx, gy), (bi, bj)))
+            for score, goal_xy, block_idx in scored:
+                if score > best_score + TIE_ATOL:
+                    best_score = score
+                    best = [(goal_xy, block_idx)]
+                elif abs(score - best_score) <= TIE_ATOL:
+                    best.append((goal_xy, block_idx))
             return best
 
-        best_entries = _score_blocks(skip_visited=True)
+        best_entries = _best_from(skip_visited=True)
         if not best_entries:
             self._visited_blocks.clear()
-            best_entries = _score_blocks(skip_visited=False)
+            best_entries = _best_from(skip_visited=False)
         if not best_entries:
             self._current_goal_block = None
             return (0.5 * world.width_m, 0.5 * world.height_m)
@@ -792,6 +820,11 @@ def make_strategy(
     seed: int,
     progress_weight: float = DEFAULT_THESIS_PROGRESS_WEIGHT,
     entropy_weight: float = DEFAULT_THESIS_ENTROPY_WEIGHT,
+    rollout_n_goal_candidates: int = 12,
+    rollout_depth: int = 3,
+    rollout_gamma: float = 1.0,
+    rollout_n_label_samples: int = 0,
+    rollout_eta_max: float = 0.5,
 ) -> Strategy:
     """Factory returning a configured :class:`Strategy` by canonical name."""
     if name == "lawnmower":
@@ -843,4 +876,34 @@ def make_strategy(
             progress_weight=progress_weight,
             entropy_weight=entropy_weight,
         )
+    if name in ("rollout_hybrid", "rollout_hybrid_d1", "rollout_hybrid_lab"):
+        from benthic.ipp.rollout import RolloutHybridStrategy
+
+        if name == "rollout_hybrid":
+            depth = rollout_depth
+            n_lab = rollout_n_label_samples
+        elif name == "rollout_hybrid_d1":
+            depth = 1
+            n_lab = 0
+        else:
+            depth = rollout_depth
+            n_lab = rollout_n_label_samples if rollout_n_label_samples > 0 else 4
+        strat = RolloutHybridStrategy(
+            step_m=step_m,
+            n_candidates=n_candidates,
+            obs_radius_m=obs_radius_m,
+            replan_m=replan_m,
+            goal_block_m=goal_block_m,
+            goal_len_m=goal_len_m,
+            seed=seed,
+            progress_weight=progress_weight,
+            entropy_weight=entropy_weight,
+            n_goal_candidates=rollout_n_goal_candidates,
+            depth=depth,
+            gamma=rollout_gamma,
+            n_label_samples=n_lab,
+            eta_max=rollout_eta_max,
+        )
+        strat.name = name
+        return strat
     raise ValueError(f"Unknown IPP strategy {name!r}; expected one of {STRATEGY_NAMES}.")
