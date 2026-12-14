@@ -22,6 +22,7 @@ import yaml
 from scipy.stats import spearmanr
 
 from benthic.common.seed import make_rng
+from benthic.ipp.drift import DriftModel, DriftTracker, PaddedLabelGrid, step_vehicle_with_drift
 from benthic.ipp.strategies import (
     Belief,
     Strategy,
@@ -79,6 +80,7 @@ class MissionResult:
     elapsed_s: float
     skipped: bool
     run_dir: Path | None
+    true_waypoints: np.ndarray | None = None
 
 
 def sample_initial_transect(
@@ -576,6 +578,8 @@ def run_mission(
     belief_hook: (
         Callable[[ProbClassifier, World, Belief, int], dict[str, np.ndarray]] | None
     ) = None,
+    drift_model: DriftModel | None = None,
+    true_label_grid: PaddedLabelGrid | None = None,
 ) -> MissionResult:
     """Execute one complete IPP mission and optionally persist/resume outputs.
 
@@ -597,11 +601,7 @@ def run_mission(
         raise ValueError(f"recal_every_m must be positive, got {recal_every_m}.")
     plan_temp = _validate_plan_temperature(plan_temperature)
     is_cv_mode = plan_temp == "cv"
-    t_grid_arr = (
-        DEFAULT_T_GRID
-        if t_grid is None
-        else np.asarray(t_grid, dtype=np.float64)
-    )
+    t_grid_arr = DEFAULT_T_GRID if t_grid is None else np.asarray(t_grid, dtype=np.float64)
 
     run_dir: Path | None = None
     if output_dir is not None:
@@ -652,14 +652,34 @@ def run_mission(
     state = make_initial_state(start=start, budget_m=budget_m, world=world)
     first_obs_dist = np.full((world.height, world.width), np.nan, dtype=np.float64)
     init_obs_rng = make_rng(int(seed) + INIT_OBS_SEED_OFFSET)
-    init_step = step_vehicle(
-        state=state,
-        target=init_end,
-        world=world,
-        obs_radius_m=obs_radius_m,
-        obs_flip_prob=obs_flip_prob,
-        rng=init_obs_rng,
-    )
+
+    use_drift = drift_model is not None and not drift_model.is_zero
+    drift_tracker = DriftTracker(true_waypoints=[]) if drift_model is not None else None
+
+    def _move(target_xy: tuple[float, float], obs_rng: np.random.Generator) -> StepResult:
+        if use_drift:
+            assert drift_model is not None and drift_tracker is not None
+            return step_vehicle_with_drift(
+                state=state,
+                target=target_xy,
+                world=world,
+                obs_radius_m=obs_radius_m,
+                drift_model=drift_model,
+                tracker=drift_tracker,
+                obs_flip_prob=obs_flip_prob,
+                rng=obs_rng,
+                true_label_grid=true_label_grid,
+            )
+        return step_vehicle(
+            state=state,
+            target=target_xy,
+            world=world,
+            obs_radius_m=obs_radius_m,
+            obs_flip_prob=obs_flip_prob,
+            rng=obs_rng,
+        )
+
+    init_step = _move(init_end, init_obs_rng)
     _record_first_obs_dists(first_obs_dist, init_step, dist_before=0.0, world=world)
 
     # 2) Initial model fit & evaluation
@@ -700,23 +720,28 @@ def run_mission(
             extra_maps = belief_hook(model, world, belief_plan, n_refits - 1)
             belief_plan = replace(belief_plan, extras=dict(extra_maps))
         rho_rng = make_rng(int(seed) + RHO_SEED_OFFSET + n_refits)
-        records.append(
-            _evaluate_beliefs(
-                belief_recon=belief_recon,
-                belief_plan=belief_plan,
-                world=world,
-                state=state,
-                ece_bins=ece_bins,
-                t_plan=t_plan_val,
-                t_oracle=t_or_val,
-                t_cv=current_t_cv,
-                recal_skipped=recal_skip,
-                is_cv_mode=is_cv_mode,
-                rho_rng=rho_rng,
-                rho_max_cells=rho_max_cells,
-                model=model,
-            )
+        row = _evaluate_beliefs(
+            belief_recon=belief_recon,
+            belief_plan=belief_plan,
+            world=world,
+            state=state,
+            ece_bins=ece_bins,
+            t_plan=t_plan_val,
+            t_oracle=t_or_val,
+            t_cv=current_t_cv,
+            recal_skipped=recal_skip,
+            is_cv_mode=is_cv_mode,
+            rho_rng=rho_rng,
+            rho_max_cells=rho_max_cells,
+            model=model,
         )
+        if drift_model is not None and drift_tracker is not None:
+            row["drift_m"] = float(drift_model.magnitude_m)
+            row["n_lost_true"] = int(drift_tracker.n_lost_true)
+            row["n_lost_est"] = int(drift_tracker.n_lost_est)
+            row["n_obs_events"] = int(drift_tracker.n_obs_events)
+            row["frac_mislabeled"] = float(drift_tracker.frac_mislabeled)
+        records.append(row)
         return belief_plan
 
     belief = _do_refit()
@@ -733,14 +758,7 @@ def run_mission(
         target = strategy.next_waypoint(state, world, belief)
         if not exact_refit:
             dist_before = state.total_distance_m
-            step = step_vehicle(
-                state=state,
-                target=target,
-                world=world,
-                obs_radius_m=obs_radius_m,
-                obs_flip_prob=obs_flip_prob,
-                rng=mission_obs_rng,
-            )
+            step = _move(target, mission_obs_rng)
             _record_first_obs_dists(first_obs_dist, step, dist_before=dist_before, world=world)
             steps_taken += 1
             if step.distance_m <= GEOM_EPS:
@@ -769,14 +787,7 @@ def run_mission(
                     frac = max(0.0, min(1.0, dist_to_thresh / rem_seg))
                     sub_target = (state.x + frac * dx, state.y + frac * dy)
                     dist_before = state.total_distance_m
-                    step = step_vehicle(
-                        state=state,
-                        target=sub_target,
-                        world=world,
-                        obs_radius_m=obs_radius_m,
-                        obs_flip_prob=obs_flip_prob,
-                        rng=mission_obs_rng,
-                    )
+                    step = _move(sub_target, mission_obs_rng)
                     _record_first_obs_dists(
                         first_obs_dist, step, dist_before=dist_before, world=world
                     )
@@ -786,14 +797,7 @@ def run_mission(
                     next_exact_refit_m += refit_every_m
                 else:
                     dist_before = state.total_distance_m
-                    step = step_vehicle(
-                        state=state,
-                        target=target,
-                        world=world,
-                        obs_radius_m=obs_radius_m,
-                        obs_flip_prob=obs_flip_prob,
-                        rng=mission_obs_rng,
-                    )
+                    step = _move(target, mission_obs_rng)
                     _record_first_obs_dists(
                         first_obs_dist, step, dist_before=dist_before, world=world
                     )
@@ -809,19 +813,27 @@ def run_mission(
     elapsed_s = time.perf_counter() - t0
     curve_df = pd.DataFrame.from_records(records)
     waypoints_arr = np.asarray(state.waypoints, dtype=np.float64)
+    true_waypoints_arr: np.ndarray | None = None
+    if drift_model is not None:
+        if use_drift and drift_tracker is not None:
+            true_waypoints_arr = np.asarray(drift_tracker.true_waypoints, dtype=np.float64)
+        else:
+            true_waypoints_arr = waypoints_arr.copy()
 
     if run_dir is not None:
         run_dir.mkdir(parents=True, exist_ok=True)
         curve_df.to_csv(run_dir / "curve.csv", index=False)
-        np.savez_compressed(
-            run_dir / "trajectory.npz",
-            waypoints=waypoints_arr,
-            observed_mask=state.observed_mask,
-            observed_labels=state.observed_labels,
-            n_refits=np.int64(n_refits),
-            elapsed_s=np.float64(elapsed_s),
-            total_distance_m=np.float64(state.total_distance_m),
-        )
+        traj_payload: dict[str, Any] = {
+            "waypoints": waypoints_arr,
+            "observed_mask": state.observed_mask,
+            "observed_labels": state.observed_labels,
+            "n_refits": np.int64(n_refits),
+            "elapsed_s": np.float64(elapsed_s),
+            "total_distance_m": np.float64(state.total_distance_m),
+        }
+        if true_waypoints_arr is not None:
+            traj_payload["true_waypoints"] = true_waypoints_arr
+        np.savez_compressed(run_dir / "trajectory.npz", **traj_payload)
         if config_snapshot is not None:
             with (run_dir / "config.yaml").open("w", encoding="utf-8") as fh:
                 yaml.safe_dump(dict(config_snapshot), fh, sort_keys=False, allow_unicode=True)
@@ -837,4 +849,5 @@ def run_mission(
         elapsed_s=elapsed_s,
         skipped=False,
         run_dir=run_dir,
+        true_waypoints=true_waypoints_arr,
     )
