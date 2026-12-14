@@ -574,6 +574,25 @@ class IBVGreedyStrategy(_UtilityGreedyBase):
         return belief.extras["ibv"]
 
 
+class IBVv2GreedyStrategy(IBVGreedyStrategy):
+    """Greedy planner on the corrected IBV utility ``u1`` (docs/specs/05c-ibv.md, Sec. 11.1).
+
+    Same loop as :class:`IBVGreedyStrategy`; the hook fills ``extras['ibv']`` with ``version='v2'``.
+    """
+
+    name: str = "ibv_v2"
+
+
+class BVGreedyStrategy(_UtilityGreedyBase):
+    """Greedy planner on instantaneous Bernoulli variance ``sum_k p_k (1 - p_k)`` (Sec. 11.2)."""
+
+    name: str = "bv_greedy"
+
+    def _select_field(self, belief: Belief) -> np.ndarray:
+        probs = np.asarray(belief.probs, dtype=np.float64)
+        return np.sum(probs * (1.0 - probs), axis=-1)
+
+
 class ThesisHybridStrategy:
     """Distance-discounted block-entropy global goal + local entropy-guided step.
 
@@ -792,6 +811,14 @@ def make_strategy(
         )
     if name == "bald_greedy":
         return BALDGreedyStrategy(
+            step_m=step_m,
+            n_candidates=n_candidates,
+            obs_radius_m=obs_radius_m,
+            seed=seed,
+        )
+    if name in ("ibv_v2", "bv_greedy"):
+        cls = IBVv2GreedyStrategy if name == "ibv_v2" else BVGreedyStrategy
+        return cls(
             step_m=step_m,
             n_candidates=n_candidates,
             obs_radius_m=obs_radius_m,

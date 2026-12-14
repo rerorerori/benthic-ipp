@@ -312,12 +312,306 @@ def test_m5c_job_builder_layout(tmp_path: Path) -> None:
     jobs = build_m5c_jobs(cfg, windows_df, window_role="eval")
     assert len(jobs) == 3
     tail = str(
-        Path("runs")
-        / "gp"
-        / "offshore_half_moon_bay"
-        / "hmb_e00"
-        / "ibv_greedy"
-        / "b8000"
-        / "s0"
+        Path("runs") / "gp" / "offshore_half_moon_bay" / "hmb_e00" / "ibv_greedy" / "b8000" / "s0"
     )
     assert tail in str(jobs[0].run_dir)
+
+
+# ---------------------------------------------------------------------------
+# SAPMA-1 tests (docs/specs/05c-ibv.md, Sec. 11.6): ibv_v2 and bv_greedy
+# ---------------------------------------------------------------------------
+
+_ANYOSA_ALPHA = 0.58
+
+
+def _binary_delta_exact(mu: float, s2: float, x2: float) -> tuple[float, float]:
+    """Anyosa et al. closed-form expected BV reduction and current probability."""
+    from scipy.stats import multivariate_normal, norm
+
+    a = _ANYOSA_ALPHA
+    m = a * mu / np.sqrt(1.0 + a * a * s2)
+    rho = -a * a * x2 / (1.0 + a * a * s2)
+    phi2 = multivariate_normal(mean=[0.0, 0.0], cov=[[1.0, rho], [rho, 1.0]]).cdf([m, -m])
+    p = float(norm.cdf(m))
+    return p * (1.0 - p) - float(phi2), p
+
+
+def _binary_delta_gh(mu: float, s2: float, x2: float) -> float:
+    from scipy.stats import norm
+
+    a = _ANYOSA_ALPHA
+    z, w = np.polynomial.hermite_e.hermegauss(80)
+    w = w / np.sum(w)
+    r = a / np.sqrt(1.0 + a * a * (s2 - x2))
+    mu_hat = mu + np.sqrt(x2) * z
+    p = norm.cdf(a * mu / np.sqrt(1.0 + a * a * s2))
+    return float(p * (1.0 - p) - np.sum(w * norm.cdf(r * mu_hat) * norm.cdf(-r * mu_hat)))
+
+
+def _u1_binary_term(p: float, s2: float, x2: float) -> float:
+    """u1 per-reference term for K=2 with only latent 0 informative, Var_c=1, p_cand=p."""
+    from benthic.ipp.ibv import compute_ibv_v2_utility_from_moments
+
+    tau = min(1.0 / (p * (1.0 - p)), 1e4)
+    cov = np.sqrt(x2 * (1.0 + tau))
+    return float(
+        compute_ibv_v2_utility_from_moments(
+            p_ref=np.array([[p, 1.0 - p]]),
+            var_ref=np.array([[s2], [s2]]),
+            var_cand=np.array([[1.0], [1.0]]),
+            cov=np.array([[[cov]], [[0.0]]]),
+            p_cand=np.array([[p, 1.0 - p]]),
+        )[0]
+    )
+
+
+def test_t5c_7_binary_oracle() -> None:
+    """T5c.7: closed form = Gauss-Hermite, bounds, u1 ratio band, 1-D GP Spearman."""
+    from scipy.stats import norm, spearmanr
+
+    a = _ANYOSA_ALPHA
+    for p_t in (0.1, 0.3, 0.5, 0.7, 0.9):
+        for s2 in (0.5, 1.0, 2.0, 4.0):
+            for frac in (0.05, 0.1):
+                x2 = frac * s2
+                mu = float(norm.ppf(p_t)) * np.sqrt(1.0 + a * a * s2) / a
+                d_ex, p = _binary_delta_exact(mu, s2, x2)
+                # (a)
+                assert abs(_binary_delta_gh(mu, s2, x2) - d_ex) < 1e-4
+                # (b)
+                assert 0.0 <= d_ex <= p * (1.0 - p) + 1e-12
+                ratio_u1 = _u1_binary_term(p, s2, x2) / (2.0 * d_ex)
+                ratio_u0 = (p * (1.0 - p)) ** 2 * x2 / d_ex
+                # (c) SAPMA-2 (spec 11.8): ratio -> R_p(p) * R_sigma(s2), lambda^2 = pi/8 in u1 but
+                # alpha = 0.58 in oracle; analytic min ~0.71 (p=0.1, s2=4), ~0.68 at finite xi^2.
+                assert 0.65 <= ratio_u1 <= 1.25, (p_t, s2, frac, ratio_u1)
+                if s2 >= 4.0 or (s2 >= 2.0 and 0.3 <= p_t <= 0.7):
+                    assert abs(np.log(ratio_u1)) < abs(np.log(ratio_u0)), (
+                        p_t,
+                        s2,
+                        ratio_u1,
+                        ratio_u0,
+                    )
+
+    # (d) synthetic 1-D binary GP: ~200 candidates, 60 reference cells
+    rng = make_rng(7)
+    xs = np.linspace(0.0, 10.0, 260)
+    k_full = 1.5 * np.exp(-0.5 * (xs[:, None] - xs[None, :]) ** 2 / 0.8**2)
+    obs = rng.choice(xs.size, size=8, replace=False)
+    k_oo = k_full[np.ix_(obs, obs)] + 0.3 * np.eye(obs.size)
+    k_xo = k_full[:, obs]
+    post_cov = k_full - k_xo @ np.linalg.solve(k_oo, k_xo.T)
+    post_mu = k_xo @ np.linalg.solve(k_oo, rng.normal(0.0, 1.5, size=obs.size))
+    ref = np.sort(rng.choice(xs.size, size=60, replace=False))
+    cands = np.setdiff1d(np.arange(xs.size), ref)[:200]
+    p_all = norm.cdf(a * post_mu / np.sqrt(1.0 + a * a * np.diag(post_cov)))
+    u_v1 = np.empty(cands.size)
+    u_ex = np.empty(cands.size)
+    from benthic.ipp.ibv import compute_ibv_v2_utility_from_moments
+
+    for i, c in enumerate(cands):
+        pc = float(p_all[c])
+        tau = min(1.0 / (pc * (1.0 - pc)), 1e4)
+        cov_cj = post_cov[c, ref]
+        x2 = cov_cj**2 / (post_cov[c, c] + tau)
+        u_ex[i] = sum(
+            _binary_delta_exact(float(post_mu[j]), float(post_cov[j, j]), float(x2[k]))[0]
+            for k, j in enumerate(ref)
+        )
+        u_v1[i] = compute_ibv_v2_utility_from_moments(
+            p_ref=np.stack([p_all[ref], 1.0 - p_all[ref]], axis=1),
+            var_ref=np.stack([np.diag(post_cov)[ref]] * 2),
+            var_cand=np.array([[post_cov[c, c]], [post_cov[c, c]]]),
+            cov=np.stack([cov_cj[None, :], np.zeros((1, ref.size))]),
+            p_cand=np.array([[pc, 1.0 - pc]]),
+        )[0]
+    rho = spearmanr(u_v1, u_ex).statistic
+    assert rho >= 0.9, rho
+
+
+def test_t5c_8_k3_weights_and_cap() -> None:
+    """T5c.8: K=3 hand-calculated w_jl and the per-reference Bernoulli-variance cap."""
+    from benthic.ipp.ibv import IBV_V2_LAMBDA_SQ, compute_ibv_v2_utility_from_moments
+
+    lam = IBV_V2_LAMBDA_SQ
+    # Reference 0: p = (1/3,1/3,1/3), Var_l(j) = 1 -> w = (1/9)(4/9 + 2/9)/(1+lam) = (2/27)/(1+lam)
+    # Reference 1: p = (0.5,0.5,0), Var = 0 -> w = (0.25*(0.25+0.25), same, 0) = (0.125, 0.125, 0)
+    p_ref = np.array([[1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0.0]])
+    var_ref = np.array([[1.0, 0.0]] * 3)
+    p_c = np.array([[0.5, 0.25, 0.25]])
+    tau = np.array([4.0, 1.0 / (0.25 * 0.75), 1.0 / (0.25 * 0.75)])
+    var_c = np.array([[0.5], [1.0], [2.0]])
+    cov = np.array([[[0.3, 0.2]], [[0.1, 0.4]], [[0.2, 0.0]]])
+    w0 = (2.0 / 27.0) / (1.0 + lam)
+    w1 = np.array([0.125, 0.125, 0.0])
+    term0 = sum(w0 * cov[k, 0, 0] ** 2 / (var_c[k, 0] + tau[k]) for k in range(3))
+    term1 = sum(w1[k] * cov[k, 0, 1] ** 2 / (var_c[k, 0] + tau[k]) for k in range(3))
+    u = compute_ibv_v2_utility_from_moments(p_ref, var_ref, var_c, cov, p_c)
+    np.testing.assert_allclose(u, [term0 + term1], rtol=1e-12, atol=0.0)
+
+    # Cap: a huge covariance saturates each reference term at sum_k p(1-p)
+    cov_big = np.full((3, 1, 2), 1e3)
+    u_cap = compute_ibv_v2_utility_from_moments(p_ref, var_ref, var_c, cov_big, p_c)
+    np.testing.assert_allclose(u_cap, [2.0 / 3.0 + 0.5], rtol=1e-12, atol=0.0)
+
+    # tau clipping at p in {0, 1}: finite utility
+    p_c_edge = np.array([[1.0, 0.0, 0.0]])
+    u_edge = compute_ibv_v2_utility_from_moments(p_ref, var_ref, var_c, cov, p_c_edge)
+    assert np.all(np.isfinite(u_edge)) and np.all(u_edge >= 0.0)
+
+
+def _small_gp_world_and_belief():  # type: ignore[no-untyped-def]
+    world = make_synthetic_world(
+        H=20,
+        W=20,
+        K=3,
+        D=4,
+        corr_len_m=20.0,
+        class_props=(0.5, 0.3, 0.2),
+        feature_noise=0.5,
+        cell_m=5.0,
+        seed=5,
+    )
+    gp = SparseGPClassifier(
+        n_classes=3,
+        n_inducing=12,
+        epochs=15,
+        lr=5e-2,
+        train_batch_size=64,
+        n_mc_samples=8,
+        num_likelihood_samples=4,
+        kmeans_n_init=1,
+        device="cpu",
+        seed=3,
+    )
+    rows, cols = np.nonzero(world.valid)
+    sel = make_rng(1).choice(rows.size, size=60, replace=False)
+    gp.fit(world.features[rows[sel], cols[sel]], world.labels[rows[sel], cols[sel]])
+    belief = build_belief_from_model(gp, world, n_samples=6, batch_size=128)
+    return world, gp, belief
+
+
+def test_t5c_9_ibv_v1_bit_exact_with_reference() -> None:
+    """T5c.9: version='v1' (default) reproduces the pre-SAPMA ibv_greedy outputs bit-for-bit.
+
+    Reference arrays were produced with the pre-change commit 3183b67 (tests/data/t5c9_ref.npz).
+    """
+    ref = np.load(Path(__file__).parent / "data" / "t5c9_ref.npz")
+    world, gp, belief = _small_gp_world_and_belief()
+    m = compute_ibv_map(
+        gp, world, belief, n_ref=32, tau_sq=1.0, seed=3, refit_index=2, chunk_size=64
+    )
+    np.testing.assert_array_equal(m, ref["ibv_map"])
+    m_v2 = compute_ibv_map(
+        gp, world, belief, n_ref=32, tau_sq=1.0, seed=3, refit_index=2, chunk_size=64, version="v2"
+    )
+    assert np.all(m_v2 >= 0.0) and not np.array_equal(m_v2, m)
+
+    strat = make_strategy(
+        "ibv_greedy",
+        step_m=15.0,
+        n_candidates=8,
+        obs_radius_m=5.0,
+        lane_spacing_m=40.0,
+        replan_m=60.0,
+        goal_block_m=40.0,
+        goal_len_m=80.0,
+        seed=3,
+    )
+    gp2 = SparseGPClassifier(
+        n_classes=3,
+        n_inducing=12,
+        epochs=15,
+        lr=5e-2,
+        train_batch_size=64,
+        n_mc_samples=8,
+        num_likelihood_samples=4,
+        kmeans_n_init=1,
+        device="cpu",
+        seed=3,
+    )
+    res = run_mission(
+        world=world,
+        strategy=strat,
+        model=gp2,
+        budget_m=120.0,
+        init_transect_m=30.0,
+        obs_radius_m=5.0,
+        refit_every_m=45.0,
+        n_samples=6,
+        batch_size=128,
+        seed=3,
+        exact_refit=True,
+        belief_hook=IBVBeliefHook(n_ref=32, tau_sq=1.0, seed=3, chunk_size=64),
+    )
+    np.testing.assert_array_equal(res.waypoints, ref["waypoints"])
+    np.testing.assert_array_equal(res.curve["nll"].to_numpy(), ref["nll"])
+
+
+def test_t5c_10_bv_greedy_field_and_candidates() -> None:
+    """T5c.10: bv_greedy field = sum_k p(1-p); same candidate loop as entropy_greedy."""
+    from benthic.ipp.strategies import BVGreedyStrategy, generate_candidates
+
+    world, _gp, belief = _small_gp_world_and_belief()
+    bv = make_strategy(
+        "bv_greedy",
+        step_m=15.0,
+        n_candidates=8,
+        obs_radius_m=5.0,
+        lane_spacing_m=40.0,
+        replan_m=60.0,
+        goal_block_m=40.0,
+        goal_len_m=80.0,
+        seed=3,
+    )
+    assert isinstance(bv, BVGreedyStrategy)
+    field = bv._select_field(belief)
+    expected = np.sum(belief.probs * (1.0 - belief.probs), axis=-1)
+    np.testing.assert_allclose(field, expected, rtol=0.0, atol=1e-15)
+    assert not np.allclose(field[world.valid], belief.entropy[world.valid])
+    # hand check on one cell
+    r, c = np.argwhere(world.valid)[0]
+    p = belief.probs[r, c]
+    assert field[r, c] == pytest.approx(float(np.sum(p * (1 - p))), abs=1e-15)
+
+    # Same candidate set as entropy_greedy; different choice when BV and entropy disagree (AG-13).
+    from benthic.ipp.strategies import (
+        EntropyGreedyStrategy,
+        _UtilityGreedyBase,
+        build_belief_from_probs,
+    )
+
+    assert isinstance(bv, _UtilityGreedyBase)
+    assert BVGreedyStrategy.next_waypoint is EntropyGreedyStrategy.next_waypoint
+    w24 = make_synthetic_world(
+        H=24,
+        W=24,
+        K=3,
+        D=4,
+        corr_len_m=20.0,
+        class_props=(0.5, 0.3, 0.2),
+        feature_noise=0.5,
+        cell_m=5.0,
+        seed=5,
+    )
+    probs = np.full((24, 24, 3), 1.0 / 3.0, dtype=np.float64)
+    probs[:12, :] = [0.5, 0.5, 0.0]  # BV 0.500, H 0.693
+    probs[12:, :] = [0.70, 0.15, 0.15]  # BV 0.465, H 0.819
+    b_diff = build_belief_from_probs(probs, w24.valid)
+    kw = dict(
+        step_m=15.0,
+        n_candidates=8,
+        obs_radius_m=5.0,
+        lane_spacing_m=40.0,
+        replan_m=60.0,
+        goal_block_m=40.0,
+        goal_len_m=80.0,
+        seed=0,
+    )
+    ent = make_strategy("entropy_greedy", **kw)
+    bv2 = make_strategy("bv_greedy", **kw)
+    st = make_initial_state((60.0, 60.0), budget_m=200.0, world=w24)
+    assert generate_candidates(st, w24, bv2.step_m, bv2.n_candidates) == generate_candidates(
+        st, w24, ent.step_m, ent.n_candidates
+    )
+    assert bv2.next_waypoint(st, w24, b_diff) != ent.next_waypoint(st, w24, b_diff)

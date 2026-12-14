@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Any
+from typing import Any, Literal
 
 import gpytorch
 import numpy as np
@@ -31,14 +31,14 @@ DEFAULT_IBV_CHUNK_SIZE: int = 1024
 DEFAULT_IBV_TAU_SQ: float = 1.0
 IBV_REF_SEED_OFFSET: int = 40_000
 _GP_CHOLESKY_JITTER: float = 1e-4
+IBV_V2_LAMBDA_SQ: float = math.pi / 8.0
+IBV_V2_TAU_SQ_MAX: float = 1e4
 
 
 def _validate_sparse_gp(model: ProbClassifier) -> SparseGPClassifier:
     """Ensure ``model`` is a fitted :class:`SparseGPClassifier`."""
     if not isinstance(model, SparseGPClassifier):
-        raise TypeError(
-            f"IBV utility requires a SparseGPClassifier, got {type(model).__name__}."
-        )
+        raise TypeError(f"IBV utility requires a SparseGPClassifier, got {type(model).__name__}.")
     if model._model is None or model._mean is None or model._std is None:
         raise RuntimeError("SparseGPClassifier must be fitted before computing IBV utility.")
     return model
@@ -108,6 +108,70 @@ def compute_ibv_utility_from_moments(
     numer = np.einsum("km,knm->kn", weights, np.square(c_mat), optimize=True)
     denom = np.maximum(v_cand, 0.0) + float(tau_sq)
     return np.sum(numer / denom, axis=0)
+
+
+def compute_ibv_v2_utility_from_moments(
+    p_ref: np.ndarray,
+    var_ref: np.ndarray,
+    var_cand: np.ndarray,
+    cov: np.ndarray,
+    p_cand: np.ndarray,
+    *,
+    lambda_sq: float = IBV_V2_LAMBDA_SQ,
+    tau_sq_max: float = IBV_V2_TAU_SQ_MAX,
+) -> np.ndarray:
+    """Corrected IBV-inspired utility ``u1(c)`` (docs/specs/05c-ibv.md, Sec. 11.1).
+
+    ``u1(c) = sum_j min( sum_l w_jl Cov_l(c,j)^2 / (Var_l(c) + tau2_cl), sum_k p_jk (1 - p_jk) )``
+    with ``w_jl = p_jl^2 [(1 - p_jl)^2 + sum_{k!=l} p_jk^2] / (1 + lambda^2 Var_l(j))`` and
+    ``tau2_cl = min(1 / (p_cl (1 - p_cl)), tau_sq_max)``.
+
+    Args:
+        p_ref: Reference mean probabilities, ``(M, K)``.
+        var_ref: Reference latent variances ``Var_l(j)``, ``(K, M)``.
+        var_cand: Candidate latent variances ``Var_l(c)``, ``(K, N_c)``.
+        cov: Candidate-reference latent covariances, ``(K, N_c, M)``.
+        p_cand: Candidate mean probabilities, ``(N_c, K)``.
+
+    Returns:
+        Non-negative ``(N_c,)`` float64 utility.
+    """
+    pr = np.asarray(p_ref, dtype=np.float64)
+    vr = np.asarray(var_ref, dtype=np.float64)
+    vc = np.asarray(var_cand, dtype=np.float64)
+    cm = np.asarray(cov, dtype=np.float64)
+    pc = np.asarray(p_cand, dtype=np.float64)
+    if pr.ndim != 2:
+        raise ValueError(f"p_ref must have shape (M, K), got {pr.shape}.")
+    m_ref, k_cls = pr.shape
+    if vr.shape != (k_cls, m_ref):
+        raise ValueError(f"var_ref must have shape (K={k_cls}, M={m_ref}), got {vr.shape}.")
+    if vc.ndim != 2 or vc.shape[0] != k_cls:
+        raise ValueError(f"var_cand must have shape (K={k_cls}, N_c), got {vc.shape}.")
+    n_c = vc.shape[1]
+    if cm.shape != (k_cls, n_c, m_ref):
+        raise ValueError(f"cov must have shape (K={k_cls}, N_c={n_c}, M={m_ref}), got {cm.shape}.")
+    if pc.shape != (n_c, k_cls):
+        raise ValueError(f"p_cand must have shape (N_c={n_c}, K={k_cls}), got {pc.shape}.")
+    if not (math.isfinite(lambda_sq) and lambda_sq >= 0.0):
+        raise ValueError(f"lambda_sq must be finite and >= 0, got {lambda_sq}.")
+
+    # Cross-class softmax sensitivity: sum_k J_kl^2 = p_l^2 [(1-p_l)^2 + sum_{k!=l} p_k^2]
+    p_sq = np.square(pr)  # (M, K)
+    sum_sq = np.sum(p_sq, axis=1, keepdims=True)  # (M, 1)
+    sens = p_sq * (np.square(1.0 - pr) + (sum_sq - p_sq))  # (M, K)
+    damp = 1.0 + float(lambda_sq) * np.maximum(vr.T, 0.0)  # (M, K)
+    w = (sens / damp).T  # (K, M)
+
+    pc_clip = np.clip(pc, 0.0, 1.0)
+    pq_c = pc_clip * (1.0 - pc_clip)  # (N_c, K), >= 0
+    with np.errstate(divide="ignore"):
+        tau_c = np.minimum(1.0 / pq_c, float(tau_sq_max))  # (N_c, K)
+    denom = np.maximum(vc, 0.0) + tau_c.T  # (K, N_c)
+
+    term = np.einsum("km,knm->nm", w, np.square(cm) / denom[:, :, None], optimize=True)
+    cap = np.sum(pr * (1.0 - pr), axis=1)  # (M,)
+    return np.sum(np.minimum(term, cap[None, :]), axis=1)
 
 
 def _extract_chunk_var_and_cov(
@@ -193,6 +257,7 @@ def compute_ibv_map(
     seed: int = 0,
     refit_index: int = 0,
     chunk_size: int = DEFAULT_IBV_CHUNK_SIZE,
+    version: Literal["v1", "v2"] = "v1",
 ) -> np.ndarray:
     """Compute a full-grid ``(H, W)`` float64 map of IBV-inspired utility ``u(c)``.
 
@@ -206,6 +271,8 @@ def compute_ibv_map(
         raise ValueError(f"chunk_size must be >= 1, got {chunk_size}.")
     if not (math.isfinite(tau_sq) and tau_sq > 0.0):
         raise ValueError(f"tau_sq must be finite and > 0, got {tau_sq}.")
+    if version not in ("v1", "v2"):
+        raise ValueError(f"version must be 'v1' or 'v2', got {version!r}.")
 
     ibv_grid = np.zeros((world.height, world.width), dtype=np.float64)
     valid_rows, valid_cols = np.nonzero(world.valid)
@@ -229,15 +296,28 @@ def compute_ibv_map(
     x_ref_std = torch.as_tensor(gp._standardize(x_ref), dtype=torch.float32, device=gp.device)
 
     u_valid = np.empty(n_valid, dtype=np.float64)
+    if version == "v2":
+        # Sec. 11.1: Var_l(j) on R via extract_svgp_var_and_cov
+        var_ref, _ = extract_svgp_var_and_cov(gp, x_ref, x_ref[:1], chunk_size=chunk_size)
+        p_valid = np.asarray(belief.probs[valid_rows, valid_cols], dtype=np.float64)
     for start in range(0, n_valid, chunk_size):
         end = min(start + chunk_size, n_valid)
         var_b, cov_b = _extract_chunk_var_and_cov(base_vs, x_valid_std[start:end], x_ref_std)
-        u_valid[start:end] = compute_ibv_utility_from_moments(
-            ref_probs=ref_probs,
-            cand_var=var_b,
-            cand_ref_cov=cov_b,
-            tau_sq=tau_sq,
-        )
+        if version == "v1":
+            u_valid[start:end] = compute_ibv_utility_from_moments(
+                ref_probs=ref_probs,
+                cand_var=var_b,
+                cand_ref_cov=cov_b,
+                tau_sq=tau_sq,
+            )
+        else:
+            u_valid[start:end] = compute_ibv_v2_utility_from_moments(
+                p_ref=ref_probs,
+                var_ref=var_ref,
+                var_cand=var_b,
+                cov=cov_b,
+                p_cand=p_valid[start:end],
+            )
 
     ibv_grid[valid_rows, valid_cols] = u_valid
     return ibv_grid
@@ -256,7 +336,9 @@ class IBVBeliefHook:
         tau_sq: float = DEFAULT_IBV_TAU_SQ,
         seed: int = 0,
         chunk_size: int = DEFAULT_IBV_CHUNK_SIZE,
+        version: Literal["v1", "v2"] = "v1",
     ) -> None:
+        self.version = version
         self.n_ref = int(n_ref)
         self.tau_sq = float(tau_sq)
         self.seed = int(seed)
@@ -280,6 +362,7 @@ class IBVBeliefHook:
             seed=self.seed,
             refit_index=refit_index,
             chunk_size=self.chunk_size,
+            version=self.version,
         )
         self.refit_times_s.append(time.perf_counter() - t0)
         return {"ibv": ibv_map}

@@ -168,3 +168,90 @@ def test_t5c_4_defaults_bit_exact_with_m5() -> None:
             f"elapsed={res.elapsed_s:.1f}s",
             flush=True,
         )
+
+
+@pytest.mark.data
+def test_t5c_9_ibv_greedy_real_data_bit_exact_with_pre_sapma(tmp_path: Path) -> None:
+    """T5c.9 (real data): ibv_greedy with the SAPMA-1 code equals commit 3183b67 bit-for-bit.
+
+    Two short missions (hmb_p00, hmb_p01; seed 0; B = 1500 m). The pre-change ``ibv.py`` is loaded
+    from git; strategies/loop are unchanged on the ibv_greedy path (spec 05c, Sec. 11.6).
+    """
+    import importlib.util
+    import subprocess
+
+    from benthic.ipp.ibv import IBVBeliefHook
+
+    cfg = load_config(M5C_CONFIG_PATH)
+    win_csv = Path(cfg["windows_csv"])
+    proc_dir = Path(cfg["processed_dir"])
+    if not win_csv.is_file():
+        pytest.skip("windows.csv not available.")
+    try:
+        src = subprocess.run(
+            ["git", "show", "3183b67:src/benthic/ipp/ibv.py"],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("git history with 3183b67 not available.")
+    old_path = tmp_path / "ibv_old.py"
+    old_path.write_text(src, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("ibv_old_t5c9", old_path)
+    assert spec is not None and spec.loader is not None
+    old = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(old)
+
+    torch.set_num_threads(2)
+    wins = pd.read_csv(win_csv)
+    mc = cfg["mission"]
+    ibv_cfg = cfg["ibv"]
+    for wid in ("hmb_p00", "hmb_p01"):
+        row = wins[wins["window_id"] == wid].iloc[0]
+        world = World.from_rasters(
+            proc_dir / str(row["block"]),
+            window=(int(row["row0"]), int(row["col0"]), int(row["h"]), int(row["w"])),
+            feature_bands=cfg["feature_bands"],
+            n_classes=int(cfg["n_classes"]),
+        )
+        outs = []
+        for hook_cls in (old.IBVBeliefHook, IBVBeliefHook):
+            strategy = make_strategy(
+                "ibv_greedy",
+                step_m=float(mc["step_m"]),
+                n_candidates=int(mc["n_candidates"]),
+                obs_radius_m=float(mc["obs_radius_m"]),
+                lane_spacing_m=200.0,
+                replan_m=float(mc["replan_m"]),
+                goal_block_m=float(mc["goal_block_m"]),
+                goal_len_m=float(mc["goal_len_m"]),
+                seed=0,
+            )
+            res = run_mission(
+                world=world,
+                strategy=strategy,
+                model=make_model("gp", cfg["models"], seed=0),
+                budget_m=1500.0,
+                init_transect_m=float(mc["init_transect_m"]),
+                obs_radius_m=float(mc["obs_radius_m"]),
+                refit_every_m=float(mc["refit_every_m"]),
+                n_samples=int(mc["n_samples"]),
+                batch_size=int(mc["batch_size"]),
+                seed=0,
+                obs_flip_prob=float(mc["obs_flip_prob"]),
+                ece_bins=int(cfg["ece_bins"]),
+                exact_refit=True,
+                belief_hook=hook_cls(
+                    n_ref=int(ibv_cfg["n_ref"]),
+                    tau_sq=1.0,
+                    seed=0,
+                    chunk_size=int(ibv_cfg["chunk_size"]),
+                ),
+            )
+            outs.append(res)
+        a, b = outs
+        np.testing.assert_array_equal(a.waypoints, b.waypoints)
+        np.testing.assert_array_equal(a.observed_mask, b.observed_mask)
+        pd.testing.assert_frame_equal(a.curve, b.curve, check_exact=True)

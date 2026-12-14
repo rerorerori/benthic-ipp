@@ -29,7 +29,41 @@ from benthic.ipp.ibv import (
 )
 from benthic.ipp.loop import run_mission
 from benthic.ipp.strategies import make_strategy
-from benthic.ipp.world import World
+from benthic.ipp.world import IGNORE_LABEL, World
+
+M5C_STRATEGIES: tuple[str, ...] = ("ibv_greedy", "ibv_v2", "bv_greedy")
+
+
+class M5cMetricsHook:
+    """``belief_hook`` wrapper adding Sec. 11.3 metrics and, for IBV strategies, ``extras['ibv']``.
+
+    Records per refit ``ibv_realised = mean_j (1 - sum_k p_jk^2)`` and
+    ``mcp = mean_j (1 - p_{j, y_true})`` over evaluation cells (valid & labelled), using the
+    T=1 planning belief (M5c always plans at T=1, so it equals the reconstruction belief).
+    """
+
+    def __init__(self, ibv_hook: IBVBeliefHook | None) -> None:
+        self.ibv_hook = ibv_hook
+        self.ibv_realised: list[float] = []
+        self.mcp: list[float] = []
+
+    @property
+    def refit_times_s(self) -> list[float]:
+        return [] if self.ibv_hook is None else self.ibv_hook.refit_times_s
+
+    def __call__(self, model, world, belief, refit_index):  # type: ignore[no-untyped-def]
+        mask = world.valid & (world.labels != IGNORE_LABEL)
+        probs = np.asarray(belief.probs[mask], dtype=np.float64)
+        y = np.asarray(world.labels[mask], dtype=np.int64)
+        if probs.shape[0] == 0:
+            self.ibv_realised.append(float("nan"))
+            self.mcp.append(float("nan"))
+        else:
+            self.ibv_realised.append(float(np.mean(1.0 - np.sum(probs * probs, axis=1))))
+            self.mcp.append(float(np.mean(1.0 - probs[np.arange(y.size), y])))
+        if self.ibv_hook is None:
+            return {}
+        return self.ibv_hook(model, world, belief, refit_index)
 
 
 @dataclass(frozen=True)
@@ -47,6 +81,7 @@ class M5cRunJob:
     run_dir: Path
     config: dict[str, Any]
     overwrite: bool = False
+    strategy: str = "ibv_greedy"
 
 
 def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
@@ -58,7 +93,7 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
         return {
             "block": job.block,
             "window_id": job.window_id,
-            "strategy": "ibv_greedy",
+            "strategy": job.strategy,
             "budget_m": int(round(job.budget_m)),
             "seed": job.seed,
             "tau_sq": job.tau_sq,
@@ -83,8 +118,10 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
         n_classes=int(cfg["n_classes"]),
     )
 
+    if job.strategy not in M5C_STRATEGIES:
+        raise ValueError(f"Unknown M5c strategy {job.strategy!r}.")
     strategy = make_strategy(
-        "ibv_greedy",
+        job.strategy,
         step_m=float(mission_cfg["step_m"]),
         n_candidates=int(mission_cfg["n_candidates"]),
         obs_radius_m=float(mission_cfg["obs_radius_m"]),
@@ -95,12 +132,16 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
         seed=job.seed,
     )
     model = make_model("gp", cfg["models"], seed=job.seed)
-    hook = IBVBeliefHook(
-        n_ref=job.n_ref,
-        tau_sq=job.tau_sq,
-        seed=job.seed,
-        chunk_size=job.chunk_size,
-    )
+    ibv_hook: IBVBeliefHook | None = None
+    if job.strategy in ("ibv_greedy", "ibv_v2"):
+        ibv_hook = IBVBeliefHook(
+            n_ref=job.n_ref,
+            tau_sq=job.tau_sq,
+            seed=job.seed,
+            chunk_size=job.chunk_size,
+            version="v2" if job.strategy == "ibv_v2" else "v1",
+        )
+    hook = M5cMetricsHook(ibv_hook)
 
     res = run_mission(
         world=world,
@@ -121,13 +162,18 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
         output_dir=None,
     )
 
+    curve = res.curve.copy()
+    if len(hook.mcp) != len(curve):
+        raise RuntimeError(f"metrics rows {len(hook.mcp)} != curve rows {len(curve)}")
+    curve["ibv_realised"] = hook.ibv_realised
+    curve["mcp"] = hook.mcp
     ibv_times = np.asarray(hook.refit_times_s, dtype=np.float64)
     mean_ibv_s = float(np.mean(ibv_times)) if ibv_times.size > 0 else float("nan")
 
     # Atomic persistence strictly inside job.run_dir (M5c worktree)
     job.run_dir.mkdir(parents=True, exist_ok=True)
     tmp_curve = job.run_dir / "curve.csv.tmp"
-    res.curve.to_csv(tmp_curve, index=False)
+    curve.to_csv(tmp_curve, index=False)
     os.replace(tmp_curve, curve_path)
 
     tmp_traj = job.run_dir / "trajectory.tmp.npz"
@@ -144,7 +190,7 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
 
     snap = {
         "model": "gp",
-        "strategy": "ibv_greedy",
+        "strategy": job.strategy,
         "block": job.block,
         "window_id": job.window_id,
         "window": list(job.window),
@@ -162,7 +208,7 @@ def execute_m5c_job(job: M5cRunJob) -> dict[str, Any]:
     return {
         "block": job.block,
         "window_id": job.window_id,
-        "strategy": "ibv_greedy",
+        "strategy": job.strategy,
         "budget_m": int(round(job.budget_m)),
         "seed": job.seed,
         "tau_sq": job.tau_sq,
@@ -183,6 +229,8 @@ def build_m5c_jobs(
     tau_sq_override: float | None = None,
     subdir_override: str | None = None,
     overwrite: bool = False,
+    strategies: tuple[str, ...] = ("ibv_greedy",),
+    window_ids: tuple[str, ...] | None = None,
 ) -> list[M5cRunJob]:
     """Build ordered M5c job list following Spec §9 layout.
 
@@ -190,14 +238,14 @@ def build_m5c_jobs(
     """
     base_dir = Path(config["output_dir"]) / (subdir_override or "runs")
     wins = windows_df[windows_df["role"] == window_role].reset_index(drop=True)
+    if window_ids is not None:
+        wins = wins[wins["window_id"].isin(window_ids)].reset_index(drop=True)
     b_max = max(float(b) for b in config["budgets_m"])
     b_max_int = int(round(b_max))
     seeds = [int(s) for s in config["seeds"]]
     ibv_cfg = config.get("ibv", {})
     tau_sq = float(
-        ibv_cfg.get("tau_sq", DEFAULT_IBV_TAU_SQ)
-        if tau_sq_override is None
-        else tau_sq_override
+        ibv_cfg.get("tau_sq", DEFAULT_IBV_TAU_SQ) if tau_sq_override is None else tau_sq_override
     )
     n_ref = int(ibv_cfg.get("n_ref", DEFAULT_IBV_N_REF))
     chunk_size = int(ibv_cfg.get("chunk_size", DEFAULT_IBV_CHUNK_SIZE))
@@ -207,23 +255,25 @@ def build_m5c_jobs(
         blk = str(wrow.block)
         wid = str(wrow.window_id)
         win_tuple = (int(wrow.row0), int(wrow.col0), int(wrow.h), int(wrow.w))
-        for s in seeds:
-            run_dir = base_dir / "gp" / blk / wid / "ibv_greedy" / f"b{b_max_int}" / f"s{s}"
-            jobs.append(
-                M5cRunJob(
-                    block=blk,
-                    window_id=wid,
-                    window=win_tuple,
-                    budget_m=b_max,
-                    seed=s,
-                    tau_sq=tau_sq,
-                    n_ref=n_ref,
-                    chunk_size=chunk_size,
-                    run_dir=run_dir,
-                    config=config,
-                    overwrite=overwrite,
+        for strat in strategies:
+            for s in seeds:
+                run_dir = base_dir / "gp" / blk / wid / strat / f"b{b_max_int}" / f"s{s}"
+                jobs.append(
+                    M5cRunJob(
+                        block=blk,
+                        window_id=wid,
+                        window=win_tuple,
+                        budget_m=b_max,
+                        seed=s,
+                        tau_sq=tau_sq,
+                        n_ref=n_ref,
+                        chunk_size=chunk_size,
+                        run_dir=run_dir,
+                        config=config,
+                        overwrite=overwrite,
+                        strategy=strat,
+                    )
                 )
-            )
     return jobs
 
 
@@ -245,7 +295,7 @@ def run_m5c_jobs_parallel(
             n_done += 1
             status = "SKIP" if res["skipped"] else f"{res['elapsed_s']:.1f}s"
             print(
-                f"[{n_done}/{n_total}] {res['window_id']} ibv_greedy b{res['budget_m']} "
+                f"[{n_done}/{n_total}] {res['window_id']} {res['strategy']} b{res['budget_m']} "
                 f"s{res['seed']} tau2={res['tau_sq']} {status} nll={res['final_nll']:.4f} "
                 f"ibv/refit={res['mean_ibv_s']:.2f}s",
                 flush=True,
@@ -261,7 +311,7 @@ def run_m5c_jobs_parallel(
             wall_m = (time.perf_counter() - t0) / 60.0
             status = "SKIP" if res["skipped"] else f"{res['elapsed_s']:.1f}s"
             print(
-                f"[{n_done}/{n_total} | {wall_m:.1f}m] {res['window_id']} ibv_greedy "
+                f"[{n_done}/{n_total} | {wall_m:.1f}m] {res['window_id']} {res['strategy']} "
                 f"b{res['budget_m']} s{res['seed']} tau2={res['tau_sq']} {status} "
                 f"nll={res['final_nll']:.4f} ibv/refit={res['mean_ibv_s']:.2f}s",
                 flush=True,
