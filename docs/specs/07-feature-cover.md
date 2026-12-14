@@ -1,7 +1,8 @@
-# M7 — Öznitelik uzayında kapsama: görev öncesi akustik bilgiyle yayılım (TASLAK, 2026-12-14)
+# M7 — Öznitelik uzayında kapsama: görev öncesi akustik bilgiyle yayılım (ön kayıt, KESİN 2026-12-14)
 
-Durum: TASLAK. M6 sonuçları görülmeden yazıldı (2026-12-14). Kesinleştirme M6 sonuçlarından sonra yapılacak; değişiklikler
-ayrı bir bölümde listelenecek. Kesinleşmeden uygulanmaz.
+Durum: KESİN (2026-12-14). Taslak M6 sonuçları görülmeden yazıldı (commit `e8c8524`). Kesinleştirme M6 sonuçlarından ve
+yayılım metriklerinden sonra yapıldı; değişiklikler §8'de. Strateji tanımları, parametreler (K = 32, m = 10, ρ = 0.5), aileler ve
+yorum kuralları değişmedi.
 
 ## 1. Soru ve gerekçe
 M5, M5b ve M5c'nin ortak bulgusu şu: belirsizlik ölçütünü değiştirmek, kalibre etmek ya da harita geneline yaymak greedy
@@ -100,3 +101,10 @@ Etki büyüklüğü farkların medyanı; medyanın bootstrap %95 GA'sı (10 000,
 - `fcover_hybrid` etiketleri kullanmadığı için uyarlanabilir değildir. Bu bilinçli bir tasarım: "model bilgisi olmadan ne kadar
   gidilebilir?" sorusunu ölçer.
 - Öznitelik seti H'dir; öğrenilmiş temsillerle kapsama M8'in konusudur.
+
+## 8. Taslaktan sonra yapılan değişiklikler (M6 sonuçları görüldükten sonra)
+1. Durum güncellendi. M6'nın sonucu: rollout ≡ thesis_hybrid. Yayılım: thesis_hybrid 4 km'de 25 bloğun ~19'una giriyor, greedy
+   planlayıcılar ~8'ine. Bu bilgi tasarımı değiştirmedi.
+2. Yayılım metrikleri için M6'nın `src/benthic/analysis/spread.py` kodu aynen kullanılacak (taslakta "M6 spread.py" olarak geçiyordu).
+3. Bu bilgi M6'dan sonra öğrenildi ve önceden kayıtlı bir beklenti değildir: thesis_hybrid zaten geniş yayıldığı için
+   `fcover_hybrid`'in thesis_hybrid'e göre kazanç alanı dar olabilir. Bu bir güç sınırlaması olarak raporda belirtilir.
