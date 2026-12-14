@@ -26,7 +26,7 @@ import pandas as pd
 from benthic.common.config import add_config_args, load_config
 from benthic.experiments.m5c.runner import build_m5c_jobs, run_m5c_jobs_parallel
 
-M5B_RUNS = Path("C:/Users/reror/Desktop/benthic-ipp-m5b/results/m5b/runs")
+M5B_RUNS = Path("C:/Users/reror/Desktop/benthic/benthic-ipp-m5b/results/m5b/runs")
 
 
 def _log(msg: str) -> None:
