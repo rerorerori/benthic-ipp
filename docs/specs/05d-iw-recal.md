@@ -1,6 +1,8 @@
 # M5d — Önem ağırlıklı görev içi yeniden kalibrasyon (T_IW), çevrim dışı yeniden oynatma
 
-Durum: TASLAK (2026-12-13, Claude). M5b bitmeden başlatılmaz; M5c'den sonra ya da onunla CPU paylaşmadan koşulur.
+Durum: KESİN (2026-12-14). Taslak `7fc6acf` (2026-12-13), M5b bitmeden yazıldı. Kesinleştirme M5b'nin son verisi görüldükten
+**sonra** yapıldı; değişiklikler §8'de. Yönlü beklentiler (§4) taslaktaki haliyle bırakıldı ve artık kör değildir (§8).
+M6 koşusu bittikten sonra koşulur (CPU paylaşılmaz).
 
 ## 1. Soru
 M5b'deki T_cv, planlayıcının seçtiği (rastgele olmayan) hücrelerden hesaplanıyor. Bu hücreler pencerenin tamamını temsil
@@ -11,6 +13,10 @@ düzeltmek (IWCV; Sugiyama vd. 2007, TransCal; Wang vd. 2020) T_or'a daha yakın
 medyan log2(T_cv/T_or) = −0.1 ile −0.2 (greedy ve lawnmower), 0.0 (thesis_hybrid). T_cv > T_or oranı %30–46.
 Yani beklenenin tersine T_cv hafif **düşük** çıkıyor. Bu satırlar atlanan (recal_skipped) noktaları da içeriyor;
 sonuç M5b tamamlanınca yeniden hesaplanacak.
+
+**Son veri (2026-12-14, M5b tamam, yalnızca yeniden kalibrasyon noktaları: dist ∈ {1000, 2000, …}, atlananlar hariç):** pencere
+ortalaması log2(T_cv/T_or) medyanı entropy −0.25 (15/20 pencere negatif, Wilcoxon p = 0.001), BALD −0.07 (15/19, p = 0.03),
+lawnmower −0.03 (12/20, p = 0.35), thesis_hybrid +0.02 (8/20, p = 0.28). Sapma greedy planlayıcılarda var, kaplamada yok.
 
 ## 2. Tasarım: yeniden oynatma (yeni görev yok)
 - Girdi: M5b `CV` koşusunun `trajectory.npz` dosyaları (`waypoints`, `observed_mask`, `observed_labels`) ve `config.yaml`.
@@ -38,7 +44,8 @@ sonuç M5b tamamlanınca yeniden hesaplanacak.
      Gerekçe: sıcaklığın örnekler üzerindeki etkisi yaklaşık √(T²+λ²σ²)'ye bağlıdır (GPML Denk. 3.80), dolayısıyla yalnızca
      özniteliklere göre ağırlıklama, iz yakını ile uzak hücreler arasındaki varyans farkını düzeltemez.
 
-Kapsam: 20 pencere × 3 tohum × {entropy_greedy, bald_greedy, thesis_hybrid} × b8000 ve lawnmower × {4000, 5500, 8000}.
+Kapsam: 20 pencere × 3 tohum × {entropy_greedy, bald_greedy, thesis_hybrid} × b8000 ve lawnmower × {4000, 5500, 8000}
+= 360 koşu. Yeniden kalibrasyon noktaları dist ∈ {1000, 2000, …, B}; T_or o noktadaki curve satırının `t_oracle` değeridir.
 Lawnmower, iz–pencere farkının en küçük olduğu kontrol koşuludur.
 
 ## 3. Çıktılar
@@ -50,7 +57,7 @@ nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or, t_cv_block, t_ful
 ## 4. Analiz (ön kayıtlı)
 - Birincil ölçüt: pencere başına (tohum ve noktalar üzerinden ortalama) |log2 T_x − log2 T_or|.
 - **Aile D (6 test):** her uyarlanabilir strateji için IW−CV ve IWseg−CV farkı, birincil ölçütte. Eşleştirilmiş, n=20 pencere,
-  tam Wilcoxon (zsplit), Holm. Bootstrap %95 GA (10 000, tohum 42).
+  tam Wilcoxon (zsplit), Holm. Etki büyüklüğü farkların medyanı; pencere düzeyinde bootstrap ile **medyanın** %95 GA'sı (10 000, tohum 42).
 - İkincil: `nll_map_iw − nll_map_cv` (aynı test, Holm'a girmez); `auc_domain` ve ESS dağılımı strateji başına.
 - Yorum kuralı: ESS medyanı < 30 olan stratejide T_IW sonucu "güvenilmez" olarak raporlanır.
 - **Ön kayıtlı yönlü beklentiler (2026-12-13, M5d çalıştırılmadan önce):**
@@ -68,7 +75,8 @@ nll_map_T1, nll_map_cv, nll_map_iw, nll_map_iwseg, nll_map_or, t_cv_block, t_ful
 - **T5d.5**: w ≡ 1 iken T_IW = T_cv.
 
 ## 6. Bütçe ve süre
-Katman başına yeniden eğitim M5b CV ile aynı maliyette; yaklaşık 300 koşu × 8 nokta × 3 katman. EST 3–4 saat (4 süreç).
+Katman başına yeniden eğitim M5b CV ile aynı maliyette; 360 koşu × en çok 8 nokta × 3 katman (+ T_cv-blok ve T_full-refit).
+EST 4–5 saat (9 süreç, torch_threads 2). Pilot: 5 koşu; tahmin > 10 saat ise T_cv-blok ve T_full-refit çıkarılır, SAPMA yazılır.
 Planlayıcı yeniden çalışmaz.
 
 ## 7. Bilinen sınırlar
@@ -76,3 +84,13 @@ Planlayıcı yeniden çalışmaz.
 - Planlayıcı deterministik olduğundan seçim olasılığı q bilinmez; LURE/Active Testing tipi tarafsız düzeltme uygulanamaz.
 - Yeniden oynatmada T_IW planlamaya geri beslenmez; yörünge T_cv ile üretilmiştir. Bu bir **tahmin** karşılaştırmasıdır,
   bir planlama karşılaştırması değildir.
+
+## 8. Taslaktan (7fc6acf) sonra yapılan değişiklikler (2026-12-14, M5b son verisi görüldükten sonra)
+Aile D'nin testleri, birincil ölçüt ve yorum kuralı değişmedi.
+1. Durum, koşu sırası (M6'dan sonra) ve §1'e son veri eklendi.
+2. Koşu sayısı açıkça 360; yeniden kalibrasyon noktaları ve T_or satırı tanımlandı (taslakta örtük).
+3. GA tanımı medyanın GA'sı olarak netleştirildi (M5b denetiminde görülen belirsizlik nedeniyle).
+4. Süre tahmini ve pilot DUR kuralı eklendi.
+5. **H-D1–H-D3 değiştirilmedi** ve artık kör değil: son veri lawnmower'da anlamlı bir sapma göstermiyor, bu da H-D1'in
+   öncülünü ("sapmanın çoğu aktif seçimden gelmiyor") zayıflatıyor. Raporda bu beklentiler "son veri görüldükten sonra
+   değiştirilmeden bırakıldı" notuyla, doğrulanıp doğrulanmadıklarına bakılmaksızın verilecek.
